@@ -2,6 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { getEquipment, setEquipment } from './equipmentApi.js';
 import ProfileDetails from './ProfileDetails.jsx';
 
+const equipmentName = item => `${item.name}${item.variantCode ? ' ★' : ''}`;
+const equipmentTitle = item => item.variantCode ? 'Subfaction-specific equipment' : undefined;
+
 const label = type => ({
   'Ranged weapon': 'Ranged weapons', 'Melee weapon': 'Melee weapons', Shield: 'Shields', Equipment: 'Gear', Grenade: 'Grenades',
 }[type] || type);
@@ -14,8 +17,8 @@ function EquipmentPicker({ type, items, busy, change, profilePath }) {
       <label className="equipment-choice">{label(type)}
         <select value={item ? choice : ''} disabled={busy} onChange={event => setChoice(event.target.value)}>
           <option value="">Choose an item</option>
-          {items.map(option => <option key={option.id} value={option.id}>
-            {option.name} · {option.purchaseCost} {option.currency === 'glory' ? 'Glory' : 'ducats'}
+          {items.map(option => <option key={option.id} value={option.id} title={equipmentTitle(option)}>
+            {equipmentName(option)} · {option.purchaseCost} {option.currency === 'glory' ? 'Glory' : 'ducats'}
           </option>)}
         </select>
       </label>
@@ -39,7 +42,7 @@ function EquippedLoadout({ equipment, options, busy, change, profilePath }) {
         const option = byId.get(item.id);
         return <li key={item.id}>
           <div className="equipped-item">
-            <strong>{item.name}</strong> <output aria-label={`${item.name} quantity`}>×{item.quantity}</output>
+            <strong title={equipmentTitle(item)}>{equipmentName(item)}</strong> <output aria-label={`${item.name} quantity`}>×{item.quantity}</output>
             <ProfileDetails kind="equipment" id={item.id} name={item.name} path={profilePath(item.id)} />
             {item.type !== 'Armour' && !option?.fixedLoadout && option?.decreaseReason && !option.canDecrease &&
               <p className="equipment-reason">{option.decreaseReason}</p>}
@@ -124,15 +127,15 @@ export default function EquipmentPanel({ rosterId, unitId, onUpdated, onBusyChan
             else if (worn) change(worn.id, 0);
           }}>
             <option value="" disabled={view.requiresArmour}>None</option>
-            {armour.map(item => <option key={item.id} value={item.id} disabled={!item.compatible && !item.quantity}>
-              {item.name} · {item.purchaseCost} ducats{!item.compatible && !item.quantity ? ` — ${item.reason}` : ''}
+            {armour.map(item => <option key={item.id} value={item.id} disabled={!item.compatible && !item.quantity} title={equipmentTitle(item)}>
+              {equipmentName(item)} · {item.purchaseCost} ducats{!item.compatible && !item.quantity ? ` — ${item.reason}` : ''}
             </option>)}
           </select>
         </label>
         <details className="profile-details armour-rules">
           <summary>Armour rules</summary>
           {armour.map(item => <ProfileDetails key={item.id} kind="equipment" id={item.id}
-            name={`Preview ${item.name}`} title={item.name} path={profilePath(item.id)} />)}
+            name={`Preview ${item.name}`} title={equipmentName(item)} path={profilePath(item.id)} />)}
         </details>
       </>}
       {[...groups].map(([type, items]) => <EquipmentPicker key={type} type={type} items={items} busy={busy} change={change} profilePath={profilePath} />)}

@@ -115,3 +115,18 @@ it('previews weapon rules and updates the loadout when gear is equipped and remo
  expect(loadout().getByText('Bolt-Action Rifle')).toBeTruthy();
  expect(api.setEquipment.mock.calls.map(call=>call.slice(0,4))).toEqual([[1,10,5,1],[1,10,5,0]]);
 });
+
+it('marks exclusive equipment in selectors and loadouts without changing request names or IDs',async()=>{
+ const sword=item(21,'Tank-Splitter Sword','Melee weapon',15,0,{variantCode:'prussia'});
+ const shared=item(22,'Sword/Axe','Melee weapon',4);
+ const initial={...state(),availableEquipment:[sword,shared],equipment:[]};
+ api.getEquipment.mockResolvedValue(initial);
+ api.setEquipment.mockResolvedValue({...initial,equipment:[{...sword,quantity:1}],availableEquipment:[{...sword,quantity:1,compatible:false,canDecrease:true},shared]});
+ mount();await choose('Melee weapons',21);
+ expect(screen.getByRole('option',{name:'Tank-Splitter Sword ★ · 15 ducats'}).title).toBe('Subfaction-specific equipment');
+ expect(screen.getByRole('option',{name:'Sword/Axe · 4 ducats'}).title).toBe('');
+ fireEvent.click(screen.getByRole('button',{name:'Add one Tank-Splitter Sword'}));
+ await loadout().findByText('Tank-Splitter Sword ★');
+ expect(api.setEquipment).toHaveBeenCalledWith(1,10,21,1,expect.any(AbortSignal));
+ expect(loadout().getByText('Tank-Splitter Sword ★').title).toBe('Subfaction-specific equipment');
+});

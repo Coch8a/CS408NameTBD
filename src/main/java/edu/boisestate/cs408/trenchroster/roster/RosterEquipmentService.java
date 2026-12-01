@@ -72,7 +72,7 @@ public class RosterEquipmentService {
         var selected = loadouts.quantities(unit.entryId());
         var usage = loadouts.usage(roster.id(), unit.entryId());
         var equipped = jdbc.query("""
-                SELECT e.id,e.name,e.equipment_type,re.quantity,e.cost,e.currency,
+                SELECT e.id,e.name,e.equipment_type,re.quantity,e.cost,e.currency,e.variant_code,
                        kp.base_price AS purchase_cost,
                        COALESCE(ur.included_in_recruitment,FALSE) AS included
                 FROM roster_equipment re JOIN equipment e ON e.id=re.equipment_id
@@ -81,7 +81,7 @@ public class RosterEquipmentService {
                 WHERE re.roster_unit_id=? ORDER BY e.equipment_type,e.name,e.id
                 """, (row, index) -> new Equipped(row.getLong("id"), row.getString("name"),
                 row.getString("equipment_type"), row.getInt("quantity"), row.getInt("cost"),
-                row.getInt("purchase_cost"), row.getString("currency"), row.getBoolean("included")), unit.unitId(), unit.entryId());
+                row.getInt("purchase_cost"), row.getString("currency"), row.getBoolean("included"),row.getString("variant_code")), unit.unitId(), unit.entryId());
         var available = rules.values().stream().map(rule -> {
             int quantity = selected.getOrDefault(rule.id(), 0);
             int desired = rule.slot().equals("armour") ? 1 : quantity + 1;
@@ -89,7 +89,7 @@ public class RosterEquipmentService {
             String decreaseReason = quantity == 0 ? "Not equipped." : loadouts.validate(unit,
                     loadouts.changed(selected, rules, rule.id(), quantity - 1), rules, usage);
             return new Option(rule.id(), rule.name(), rule.type(), rule.catalogueCost(), loadouts.nextPrice(unit,rule),
-                    quantity, rule.max(), rule.currency(), rule.included(), rule.fixed(), reason.isEmpty(), reason, decreaseReason.isEmpty(), decreaseReason);
+                    quantity, rule.max(), rule.currency(), rule.included(), rule.fixed(), reason.isEmpty(), reason, decreaseReason.isEmpty(), decreaseReason,rule.variantCode());
         }).toList();
         return new EquipmentView(roster, unit.entryId(), unit.requiresArmour(),
                 costs.units(ownerId, roster.id()).get(unit.entryId()), equipped, available,
@@ -99,9 +99,9 @@ public class RosterEquipmentService {
     private void invalid(String message) { throw new RosterService.InvalidRoster(message, Map.of("equipment", message)); }
 
     public record Equipped(long id, String name, String type, int quantity, int catalogueCost,
-                           int purchaseCost, String currency, boolean includedInRecruitment) {}
+                           int purchaseCost, String currency, boolean includedInRecruitment,String variantCode) {}
     public record Option(long id, String name, String type, int catalogueCost, int purchaseCost, int quantity,
-                         int maxQuantity, String currency, boolean includedInRecruitment, boolean fixedLoadout, boolean compatible, String reason, boolean canDecrease, String decreaseReason) {}
+                         int maxQuantity, String currency, boolean includedInRecruitment, boolean fixedLoadout, boolean compatible, String reason, boolean canDecrease, String decreaseReason,String variantCode) {}
     public record EquipmentView(RosterService.Roster roster, long rosterUnitId, boolean requiresArmour, RosterCostService.UnitCost unitCost,
                                 List<Equipped> equipment, List<Option> availableEquipment, ProfileService.UnitStats unitProfile,List<WarbandService.UpgradeOption> upgrades) {}
 }

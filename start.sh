@@ -7,8 +7,7 @@ case "$mode" in run|--check|--build-only) ;; *) fail "Usage: ./start.sh [--check
 check_build_tools
 if [[ "$mode" != --build-only ]]; then find_postgres; fi
 [[ "$mode" == --check ]] && { echo "Prerequisites OK."; exit 0; }
-build_app
-[[ "$mode" == --build-only ]] && exit 0
+[[ "$mode" == --build-only ]] && { build_app; exit 0; }
 source "$CP_ROOT/scripts/local-db.sh"
 app_pid=""
 cleanup() {
@@ -21,7 +20,8 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
-prepare_local_database app "${CP1_DB_PORT:-55432}"
+prepare_local_database app "${APP_DB_PORT:-${CP1_DB_PORT:-55432}}"
+build_app
 echo "Starting app; Flyway creates tables and catalogue data automatically."
 echo "Open http://localhost:8080 after Spring reports Started. Ctrl+C stops this app and its local database."
 if [[ "${SERVER_ADDRESS:-127.0.0.1}" == 0.0.0.0 ]]; then

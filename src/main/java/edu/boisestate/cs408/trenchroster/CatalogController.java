@@ -92,16 +92,15 @@ public class CatalogController {
         args.add(value);
     }
 
-    @GetMapping("/api/checkpoint")
-    public ResponseEntity<?> checkpoint() {
+    @GetMapping({"/api/schema", "/api/checkpoint"})
+    public ResponseEntity<?> schema() {
         try {
             Map<String, Long> counts = new LinkedHashMap<>();
             // Identifiers come only from this fixed list, never from user input.
             for (String table : TABLES) {
                 counts.put(table, jdbc.queryForObject("SELECT COUNT(*) FROM " + table, Long.class));
             }
-            return ResponseEntity.ok(Map.of("checkpoint", 1, "tables", counts,
-                    "authentication", "Planned for Checkpoint 2"));
+            return ResponseEntity.ok(Map.of("status", "UP", "tables", counts));
         } catch (DataAccessException exception) {
             return ResponseEntity.status(503).body(Map.of("message", "Database verification is unavailable."));
         }

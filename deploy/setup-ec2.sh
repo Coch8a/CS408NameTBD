@@ -3,7 +3,7 @@ set -euo pipefail
 
 [[ "$EUID" -eq 0 ]] || { echo "Run on EC2: sudo bash deploy/setup-ec2.sh" >&2; exit 1; }
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# This setup targets the dedicated Ubuntu 24.04 instance from assignment 07.01.
+# Prepares a dedicated Ubuntu 24.04 instance.
 source /etc/os-release
 [[ "$ID" == ubuntu && "$VERSION_ID" == 24.04 ]] || {
   echo "This setup script requires Ubuntu 24.04." >&2; exit 1;

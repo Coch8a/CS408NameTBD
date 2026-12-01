@@ -34,6 +34,7 @@ class WebEndpointsTest {
         assertEquals(200, response.statusCode());
         assertTrue(response.body().contains("id=\"root\""));
         assertTrue(response.body().contains("/assets/"));
+        assertFalse(response.body().matches("(?is).*(checkpoint|CS408|student|school project).*"));
     }
     @Test void healthChecksTheDatabase() throws Exception {
         var response = get("/api/health");
@@ -115,8 +116,12 @@ class WebEndpointsTest {
         assertEquals(50, jdbc.queryForObject("SELECT cost FROM equipment WHERE name='Machine Armour'", Integer.class));
         assertEquals(41, jdbc.queryForObject("SELECT COUNT(*) FROM equipment WHERE variant_code IS NULL AND faction_id IN (SELECT id FROM factions WHERE slug='new-antioch')", Integer.class));
     }
-    @Test void schemaReportsEveryProposalTableWithoutUserData() throws Exception {
-        var response = get("/api/checkpoint");
+    @Test void schemaReportsTableCountsWithoutUserData() throws Exception {
+        var response = get("/api/schema");
+        assertEquals(response.body(),get("/api/checkpoint").body());
+        assertEquals("UP",AuthTestClient.JSON.readTree(response.body()).path("status").asString());
+        assertFalse(response.body().contains("checkpoint"));
+        assertFalse(response.body().contains("Planned"));
         assertEquals(200, response.statusCode());
         for (String table : new String[]{"users", "factions", "units", "equipment", "rosters", "roster_units", "roster_equipment"}) {
             assertTrue(response.body().contains("\"" + table + "\":"));

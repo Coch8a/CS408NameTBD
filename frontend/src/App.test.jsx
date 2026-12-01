@@ -23,7 +23,7 @@ afterEach(() => vi.unstubAllGlobals());
 async function renderCatalogue(data = catalog, filtered = data) {
   vi.stubGlobal('fetch', healthyFetch(data, filtered));
   const result = render(<App />);
-  await screen.findByText('Catalogue available; database connected.');
+  await screen.findByRole('table', { name: /unit recruitment costs/ });
   return result;
 }
 const unitTable = () => within(screen.getByRole('table', { name: /unit recruitment costs/ }));
@@ -33,13 +33,15 @@ const params = () => {
   return Object.fromEntries(new URLSearchParams(request[0].split('?')[1]));
 };
 describe('New Antioch catalogue', () => {
-  it('shows unit costs, both armour options, and status as a plain list', async () => {
+  it('shows unit costs and armour options without project-status content', async () => {
     const { container } = await renderCatalogue();
     const units = screen.getByRole('table', { name: /unit recruitment costs/ });
     expect(within(units).getByRole('row', { name: /Lieutenant/ }).textContent).toContain('70');
     expect(within(units).getByRole('row', { name: /Yeoman/ }).textContent).toContain('30');
     expect(within(units).getByRole('row', { name: /Mechanized Heavy Infantry/ }).textContent).toContain('85 / 95');
-    expect(container.querySelector('#project-status ul').textContent).toContain('Roster creation, settings, saving and deletion: available.');
+    expect(screen.queryByRole('heading', { name: 'Project status' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Project status' })).toBeNull();
+    expect(container.querySelector('#project-status')).toBeNull();
     expect(container.querySelector('img, svg, canvas')).toBeNull();
     expect(container.textContent).not.toMatch(/checkpoint|sprint|student|educational|sample|CS408/i);
   });
@@ -92,7 +94,7 @@ describe('New Antioch catalogue', () => {
     vi.stubGlobal('fetch', vi.fn(async path => ({ ok: false, status: path === '/api/auth/me' ? 401 : 503 })));
     render(<App />);
     expect(await screen.findByRole('alert')).toBeTruthy();
-    expect(screen.queryByText('Catalogue available; database connected.')).toBeNull();
+    expect(screen.queryByRole('table', { name: /unit recruitment costs/ })).toBeNull();
     vi.stubGlobal('fetch', healthyFetch());
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('Lieutenant')).toBeTruthy();

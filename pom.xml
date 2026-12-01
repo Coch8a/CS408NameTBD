@@ -9,7 +9,7 @@
     <version>4.0.8</version>
     <relativePath/>
   </parent>
-  <groupId>edu.boisestate.cs408</groupId>
+  <groupId>io.github.coch8a</groupId>
   <artifactId>trench-roster</artifactId>
   <version>0.0.1-SNAPSHOT</version>
   <name>Trench Crusade Roster Builder</name>

@@ -12,7 +12,7 @@ target/
 .DS_Store
 Thumbs.db
 
-# Checkpoint 1 build output, local PostgreSQL data, and generated credentials
+# Build output, local PostgreSQL data, and generated credentials
 .local/
 frontend/node_modules/
 frontend/dist/

@@ -79,7 +79,7 @@ public class RosterLoadoutService {
                 row.getString("slot"), row.getString("currency"), row.getBoolean("bayonet_lug"), row.getBoolean("requires_lug"),
                 row.getBoolean("shield_combo"), row.getBoolean("heavy"), row.getBoolean("blocks_trench_shield"),
                 row.getBoolean("requires_machine_armour"), row.getBoolean("cumbersome"),row.getBoolean("ammunition_target"),
-                warbands.equipmentIssue(unit.variant(),unit.name(),unit.upgrades(),row.getString("name"),row.getString("equipment_type"),row.getBoolean("heavy"),row.getString("variant_code"),row.getObject("allowed_unit")!=null), row.getBoolean("included"), row.getBoolean("limit_exempt"), row.getBoolean("fixed_loadout")),
+                warbands.equipmentIssue(unit.variant(),unit.name(),unit.upgrades(),row.getString("name"),row.getString("equipment_type"),row.getBoolean("heavy"),row.getString("variant_code"),row.getObject("allowed_unit")!=null), row.getBoolean("included"), row.getBoolean("limit_exempt"), row.getBoolean("fixed_loadout"),row.getString("variant_code")),
                 unit.unitId(),unit.variant(),unit.factionId(),unit.variant());
         var result = new LinkedHashMap<Long, Rule>();
         rows.forEach(rule -> result.put(rule.id(), rule));
@@ -195,5 +195,5 @@ public class RosterLoadoutService {
     record Unit(long entryId, long unitId, long factionId, boolean requiresArmour, boolean strong,long rosterId,String name,String variant,java.util.Set<String> upgrades,int otherHeavy) {}
     record Rule(long id, String name, String type, int catalogueCost, int purchaseCost, int max,
                         int limit, int hands, String slot, String currency, boolean lug, boolean requiresLug, boolean combo,
-                        boolean heavy, boolean blocksTrenchShield, boolean requiresMachineArmour, boolean cumbersome,boolean ammunitionTarget, String problem, boolean included, boolean limitExempt, boolean fixed) {}
+                        boolean heavy, boolean blocksTrenchShield, boolean requiresMachineArmour, boolean cumbersome,boolean ammunitionTarget, String problem, boolean included, boolean limitExempt, boolean fixed,String variantCode) {}
 }

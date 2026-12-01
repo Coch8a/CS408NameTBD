@@ -24,7 +24,7 @@ public class SecurityConfiguration {
                 .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                 .requestMatchers(HttpMethod.GET, "/", "/index.html", "/assets/**", "/favicon.ico",
                         "/api/health", "/api/catalog", "/api/catalog/units/{id}/profile",
-                        "/api/catalog/equipment/{id}/profile", "/api/checkpoint", "/api/auth/csrf").permitAll()
+                        "/api/catalog/equipment/{id}/profile", "/api/schema", "/api/checkpoint", "/api/auth/csrf").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
                 .anyRequest().authenticated())
             .csrf(Customizer.withDefaults())
@@ -34,7 +34,7 @@ public class SecurityConfiguration {
                 .sessionFixation(fixation -> fixation.changeSessionId()))
             .httpBasic(AbstractHttpConfigurer::disable)
             .formLogin(login -> login
-                // A custom URL suppresses Spring's generated login page. Task 3 supplies the UI.
+                // Keep account responses in JSON instead of Spring's generated login page.
                 .loginPage("/api/auth/login")
                 .loginProcessingUrl("/api/auth/login")
                 .successHandler((request, response, authentication) ->

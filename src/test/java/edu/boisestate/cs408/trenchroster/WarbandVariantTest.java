@@ -154,4 +154,16 @@ class WarbandVariantTest {
         assertEquals(source.totalCost(),copy.totalCost());
         assertEquals(source.file(),transfer.snapshot(owner,copy.id()).file());
     }
+    @Test void equipmentMetadataIdentifiesExclusiveItemsWithoutDecoratingStoredNames() {
+        variant("prussia");long shock=add("Shock Trooper");
+        var available=gear.view(owner,roster,shock).availableEquipment();
+        assertEquals("prussia",available.stream().filter(e->e.name().equals("Tank-Splitter Sword")).findFirst().orElseThrow().variantCode());
+        assertNull(available.stream().filter(e->e.name().equals("Sword/Axe")).findFirst().orElseThrow().variantCode());
+        var equipped=set(shock,"Tank-Splitter Sword",1).equipment().getFirst();
+        assertEquals("Tank-Splitter Sword",equipped.name());
+        assertEquals("prussia",equipped.variantCode());
+        var exported=transfer.snapshot(owner,roster).file().units().getFirst().equipment().getFirst();
+        assertEquals("Tank-Splitter Sword",exported.name());
+    }
+
 }

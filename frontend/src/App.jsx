@@ -62,7 +62,7 @@ export default function App() {
   return <>
     <header className="app-header">
       <span className="app-title">Trench Crusade Roster Builder</span>
-      <nav aria-label="Main navigation"><a href="#account">Account</a><a href="#rosters">My rosters</a><a href="#units">Units</a><a href="#equipment">Weapons &amp; equipment</a><a href="#project-status">Project status</a></nav>
+      <nav aria-label="Main navigation"><a href="#account">Account</a><a href="#rosters">My rosters</a><a href="#units">Units</a><a href="#equipment">Weapons &amp; equipment</a></nav>
     </header>
     <div className="workspace">
       <aside className="sidebar" aria-label="Faction">
@@ -118,15 +118,6 @@ export default function App() {
             {equipment.length === 0 && <p className="empty-message">No equipment matches your filters.</p>}
           </section>
         </>}
-        <section className="project-status" id="project-status" aria-labelledby="status-heading">
-          <h2 id="status-heading">Project status</h2>
-          <ul>
-            <li aria-live="polite">{project ? 'Catalogue available; database connected.' : error ? 'Catalogue unavailable; connection check failed.' : 'Checking catalogue and database connection…'}</li>
-            <li>Registration, login and logout: available.</li>
-            <li>Roster creation, settings, saving and deletion: available.</li>
-            <li>Roster units, equipment and cost totals: available.</li>
-          </ul>
-        </section>
       </main>
     </div>
   </>;
