@@ -32,3 +32,15 @@ it('prints units in role order with their original costs and equipment', async (
   expect(headings[0].parentElement.textContent).toContain('1 × Pistol');
   expect(headings[2].parentElement.textContent).toContain('1 × Shovel');
 });
+
+it('prints custom names with canonical unit identities, variant rules and upgrades',async()=>{
+  rosterSnapshot.mockResolvedValue({file:{name:'Guard',ducatLimit:700,gloryLimit:4,units:[
+    {name:'Holy Warrior',customName:'Brother Thomas',upgrades:['chewa'],equipment:[{name:'Tabot',quantity:1}]},
+  ]},unitDetails:[{type:'Elite',totalCost:65,glorySpent:4}],factionName:'Expeditionary Forces of Abyssinia',
+    totalCost:65,glorySpent:4,unitIssues:[],factionRules:[{name:'Holy Warriors',summary:'Up to two Holy Warriors.'}]});
+  render(<PrintableRoster id="2"/>);
+  await screen.findByRole('heading',{name:'Brother Thomas (Holy Warrior) · 65 ducats · 4 Glory'});
+  expect(screen.getByText('Holy Warriors')).toBeTruthy();
+  expect(screen.getByText('Chewa')).toBeTruthy();
+  expect(screen.getByText('1 × Tabot')).toBeTruthy();
+});

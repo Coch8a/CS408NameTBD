@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import RosterUnits from './RosterUnits.jsx';
 import { compendiumText } from './compendiumExport.js';
 import { downloadRoster, importRoster, rosterSnapshot } from './rosterTransfer.js';
-import { createRoster, deleteRoster, getRoster, listRosterFactions, listRosters, updateRoster } from './rosterApi.js';
+import { createRoster, deleteRoster, getRoster, listRosterFactions, listRosters, updateRoster, duplicateRoster } from './rosterApi.js';
 
 const emptyFields = { rosterName: '', factionId: '', ducatLimit: '700', gloryLimit: '0', variantCode: 'standard' };
 const ordered = rows => [...rows].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || b.id - a.id);
@@ -174,6 +174,17 @@ export default function RosterDashboard({ onSessionExpired }) {
     });
   }
 
+  function duplicate() {
+    perform(async signal => {
+      const roster=await duplicateRoster(selected.id,signal);
+      if(signal.aborted) return;
+      setRosters(current => ordered([roster,...current]));
+      setSelected(roster);
+      setQuery('');
+      setNotice('Roster duplicated.');
+    });
+  }
+
   function remove() {
     perform(async signal => {
       await deleteRoster(selected.id, signal);
@@ -186,7 +197,7 @@ export default function RosterDashboard({ onSessionExpired }) {
   }
 
   const editing = mode === 'create' || mode === 'edit';
-  const visible = rosters.filter(row => `${row.rosterName} ${row.factionName}`.toLowerCase().includes(query.trim().toLowerCase()));
+  const visible = rosters.filter(row => `${row.rosterName} ${row.factionName} ${row.variantName ?? ''}`.toLowerCase().includes(query.trim().toLowerCase()));
   const change = event => setFields(current => ({ ...current, [event.target.name]: event.target.value }));
   const fieldError = name => fieldErrors[name] && <span className="field-error" id={`roster-error-${name}`}>{fieldErrors[name]}</span>;
   const accessibility = name => ({ 'aria-invalid': Boolean(fieldErrors[name]),
@@ -230,10 +241,12 @@ export default function RosterDashboard({ onSessionExpired }) {
                 </select>{fieldError('factionId')}</div>
               {factions.find(faction => String(faction.id) === fields.factionId)?.variants?.length > 0 &&
                 <div className="account-field"><label htmlFor="roster-variant">Warband</label>
-                  <select id="roster-variant" name="variantCode" value={fields.variantCode} disabled={mode === 'edit' && selected.unitCount > 0}
+                  <select id="roster-variant" name="variantCode" value={fields.variantCode}
                     onChange={event => {
                       const variant=factions.find(faction => String(faction.id) === fields.factionId).variants.find(v => v.code === event.target.value);
-                      setFields(current => ({...current,variantCode:variant.code,...(mode === 'create' ? {ducatLimit:String(variant.defaultDucats),gloryLimit:String(variant.defaultGlory)} : {})}));
+                      const before=factions.find(faction => String(faction.id) === fields.factionId).variants.find(v => v.code === fields.variantCode);
+                      const defaults=mode === 'create' || Number(fields.ducatLimit) === before?.defaultDucats && Number(fields.gloryLimit) === before?.defaultGlory;
+                      setFields(current => ({...current,variantCode:variant.code,...(defaults ? {ducatLimit:String(variant.defaultDucats),gloryLimit:String(variant.defaultGlory)} : {})}));
                     }}>
                     {factions.find(faction => String(faction.id) === fields.factionId).variants.map(variant => <option key={variant.code} value={variant.code}>{variant.name}</option>)}
                   </select>{fieldError('variantCode')}</div>}
@@ -280,13 +293,14 @@ export default function RosterDashboard({ onSessionExpired }) {
             <div className="roster-actions"><button type="button" className="danger-button" disabled={working} onClick={remove}>Confirm delete</button>
               <button type="button" disabled={working} autoFocus onClick={() => { setMode('view'); setError(''); }}>Keep roster</button></div>
           </div> : <div className="roster-actions"><button type="button" disabled={working} onClick={() => begin('edit')}>Edit settings</button>
+            <button type="button" disabled={working} onClick={duplicate}>Duplicate roster</button>
             <button type="button" disabled={working} onClick={() => exportFile()}>Export JSON</button>
             <button type="button" disabled={working || !selected.unitCount} onClick={() => exportFile(true)}>Export Compendium text</button>
             <a href={`/?printRoster=${selected.id}`} target="_blank" rel="noopener">Print roster</a>
             <button type="button" className="danger-button" disabled={working} onClick={() => { setMode('delete'); setError(''); setNotice(''); }}>Delete roster</button></div>}
 
         </> : <p className="empty-message">Select or create a roster.</p>}
-        {selected && <div hidden={mode !== 'view'}><RosterUnits key={`${selected.id}:${selected.factionId}`} rosterId={selected.id}
+        {selected && <div hidden={mode !== 'view'}><RosterUnits key={`${selected.id}:${selected.factionId}`} rosterId={selected.id} variantCode={selected.variantCode}
             onBusyChange={setUnitsBusy} onSessionExpired={onSessionExpired}
             onRosterUpdated={roster => {
               setSelected(current => current?.id === roster.id ? roster : current);

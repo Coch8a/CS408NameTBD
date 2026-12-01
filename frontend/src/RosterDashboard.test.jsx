@@ -6,7 +6,7 @@ import * as api from './rosterApi.js';
 
 vi.mock('./rosterApi.js', () => ({ createRoster: vi.fn(), deleteRoster: vi.fn(), getRoster: vi.fn(),
   listRosterFactions: vi.fn(), listRosters: vi.fn(), updateRoster: vi.fn(),
-  getRosterUnits: vi.fn(), addRosterUnit: vi.fn() }));
+  getRosterUnits: vi.fn(), addRosterUnit: vi.fn(), duplicateRoster: vi.fn() }));
 const roster = { id: 12, rosterName: 'First Company', factionId: 2, factionName: 'New Antioch',
   ducatLimit: 700, unitCount: 0, createdAt: '2026-10-01T10:00:00Z', updatedAt: '2026-10-01T10:00:00Z' };
 beforeEach(() => {
@@ -25,6 +25,7 @@ const change = (label, value) => fireEvent.change(screen.getByLabelText(label), 
 async function open() {
   fireEvent.click(screen.getByRole('button', { name: /First Company New Antioch/ }));
   await screen.findByRole('heading', { name: 'First Company' });
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Edit settings' }).disabled).toBe(false));
 }
 
 describe('Saved roster dashboard', () => {
@@ -165,4 +166,15 @@ it('shows the required unit warning and clears it after a successful add', async
   expect(screen.getByText('2 / 1 Glory')).toBeTruthy();
   expect(screen.getByText('1 Glory over budget')).toBeTruthy();
   expect(screen.queryByRole('list', { name: 'Roster issues' })).toBeNull();
+});
+
+it('opens an independent duplicated roster without replacing the original',async()=>{
+  const copy={...roster,id:22,rosterName:'First Company (copy)'};
+  api.duplicateRoster.mockResolvedValue(copy);
+  await ready();await open();
+  fireEvent.click(screen.getByRole('button',{name:'Duplicate roster'}));
+  await screen.findByRole('heading',{name:'First Company (copy)'});
+  expect(screen.getByRole('button',{name:/First Company New Antioch/})).toBeTruthy();
+  expect(screen.getByRole('button',{name:/First Company \(copy\) New Antioch/})).toBeTruthy();
+  expect(api.duplicateRoster).toHaveBeenCalledWith(12,expect.any(AbortSignal));
 });

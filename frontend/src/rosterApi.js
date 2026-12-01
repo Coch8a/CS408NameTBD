@@ -34,11 +34,16 @@ export const listRosterFactions = signal => request('/api/rosters/factions', 'GE
 export const getRoster = (id, signal) => request(`/api/rosters/${id}`, 'GET', undefined, signal);
 export const createRoster = (fields, signal) => request('/api/rosters', 'POST', fields, signal);
 export const updateRoster = (id, fields, signal) => request(`/api/rosters/${id}`, 'PUT', fields, signal);
+export const duplicateRoster = (id, signal) => request(`/api/rosters/${id}/duplicate`, 'POST', undefined, signal);
 export const deleteRoster = (id, signal) => request(`/api/rosters/${id}`, 'DELETE', undefined, signal);
 
 export const getRosterUnits = (id, signal) => request(`/api/rosters/${id}/units`, 'GET', undefined, signal);
 export const addRosterUnit = (id, unitId, signal) => request(`/api/rosters/${id}/units`, 'POST', { unitId }, signal);
 export const removeRosterUnit = (id, entryId, signal) => request(`/api/rosters/${id}/units/${entryId}`, 'DELETE', undefined, signal);
+export const renameRosterUnit = (id, entryId, customName, signal) =>
+  request(`/api/rosters/${id}/units/${entryId}/name`, 'PUT', { customName }, signal);
+export const duplicateRosterUnit = (id, entryId, signal) =>
+  request(`/api/rosters/${id}/units/${entryId}/duplicate`, 'POST', undefined, signal);
 export const setWarband = (id, variantCode, signal) =>
   request(`/api/rosters/${id}/units/warband`, 'PUT', { variantCode }, signal);
 export const setUnitUpgrade = (id, entryId, code, enabled, signal) =>

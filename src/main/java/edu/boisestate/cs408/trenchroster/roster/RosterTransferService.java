@@ -22,15 +22,17 @@ public class RosterTransferService {
     private final RosterEquipmentService equipment;
     private final RosterValidation validation;
     private final WarbandService warbands;
+    private final tools.jackson.databind.ObjectMapper json;
 
     public RosterTransferService(JdbcTemplate jdbc, RosterService rosters, RosterUnitService units,
-                                 RosterEquipmentService equipment, RosterValidation validation, WarbandService warbands) {
+                                 RosterEquipmentService equipment, RosterValidation validation, WarbandService warbands,tools.jackson.databind.ObjectMapper json) {
         this.jdbc = jdbc;
         this.rosters = rosters;
         this.units = units;
         this.equipment = equipment;
         this.validation = validation;
         this.warbands=warbands;
+        this.json=json;
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -56,12 +58,22 @@ public class RosterTransferService {
         String faction = jdbc.queryForObject("SELECT slug FROM factions WHERE id=?", String.class, roster.factionId());
         var entries = view.units().stream()
                 .map(unit -> new Entry(unit.name(), List.copyOf(gear.getOrDefault(unit.id(), List.of())),
-                        unit.trenchMole() ? Boolean.TRUE : null,unit.upgrades().stream().filter(WarbandService.UpgradeOption::selected).map(WarbandService.UpgradeOption::code).sorted().toList())).toList();
+                        unit.trenchMole() ? Boolean.TRUE : null,unit.upgrades().stream().filter(WarbandService.UpgradeOption::selected).map(WarbandService.UpgradeOption::code).sorted().toList(),unit.customName())).toList();
         var file = new RosterFile(1, roster.rosterName(), faction, roster.ducatLimit(), roster.gloryLimit(), entries,roster.variantCode().equals("standard") ? null : roster.variantCode());
         return new Snapshot(file, roster.variantCode().equals("standard") ? roster.factionName() : roster.variantName(), roster.totalCost(), roster.overBudget(), roster.glorySpent(),
                 roster.overGloryBudget(), roster.unitIssues(),
                 view.units().stream().map(unit -> new UnitDetail(unit.type(), unit.costs().totalCost(), unit.costs().glorySpent(),
-                        Map.copyOf(gearPrices.getOrDefault(unit.id(), Map.of())))).toList());
+                        Map.copyOf(gearPrices.getOrDefault(unit.id(), Map.of())))).toList(),warbands.view(roster.variantCode()).rules());
+    }
+
+    @Transactional
+    public RosterService.Roster duplicate(long owner,long id) {
+        rosters.lock(owner,id);
+        var file=snapshot(owner,id).file();
+        int end=Math.min(file.name().length(),113);
+        if(end>0 && Character.isHighSurrogate(file.name().charAt(end-1))) end--;
+        var copy=new RosterFile(file.version(),file.name().substring(0,end)+" (copy)",file.faction(),file.ducatLimit(),file.gloryLimit(),file.units(),file.variantCode());
+        return importFile(owner,json.valueToTree(copy));
     }
 
     @Transactional
@@ -108,6 +120,11 @@ public class RosterTransferService {
             }
             try {
                 long entryId = units.insert(roster.id(), factionId, unitIds.get(unit));
+                if(entry.has("customName")) {
+                    var custom=entry.path("customName");
+                    if(!custom.isString()) throw invalid(label+": customName must be text.");
+                    jdbc.update("UPDATE roster_units SET custom_name=? WHERE id=?",RosterUnitNameRequest.normalize(custom.asString()),entryId);
+                }
                 var selected=new java.util.HashSet<String>();
                 var upgrades=entry.path("upgrades");
                 if(!upgrades.isMissingNode()) for(var item:array(upgrades,label+" upgrades",20)) {
@@ -160,12 +177,13 @@ public class RosterTransferService {
     public record Gear(String name, int quantity) {}
     public record Entry(String name, List<Gear> equipment,
                         @JsonInclude(JsonInclude.Include.NON_NULL) Boolean trenchMole,
-                        @JsonInclude(JsonInclude.Include.NON_EMPTY) List<String> upgrades) {}
+                        @JsonInclude(JsonInclude.Include.NON_EMPTY) List<String> upgrades,
+                        @JsonInclude(JsonInclude.Include.NON_NULL) String customName) {}
     public record RosterFile(int version, String name, String faction, int ducatLimit, int gloryLimit, List<Entry> units,@JsonInclude(JsonInclude.Include.NON_NULL) String variantCode) {}
     public record Price(int amount, String currency,@JsonInclude(JsonInclude.Include.NON_NULL) Integer firstAmount) {
         public Price(int amount,String currency) { this(amount,currency,null); }
     }
     public record UnitDetail(String type, long totalCost, long glorySpent, Map<String, Price> prices) {}
     public record Snapshot(RosterFile file, String factionName, long totalCost, long overBudget,
-                           long glorySpent, long overGloryBudget, List<String> unitIssues, List<UnitDetail> unitDetails) {}
+                           long glorySpent, long overGloryBudget, List<String> unitIssues, List<UnitDetail> unitDetails,List<WarbandService.Rule> factionRules) {}
 }

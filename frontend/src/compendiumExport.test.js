@@ -83,3 +83,13 @@ it('uses server prices for variant upgrades and the discounted first copy', () =
   expect(text).toContain('-Bagpipes (0 ducats)');
   expect(text).toContain('-Sword/Axe (3 ducats)\n-Sword/Axe (6 ducats)');
 });
+
+it('preserves parser columns and fences with custom names and variant labels',()=>{
+  const text=compendiumText({file:{name:'Guard',faction:'new-antioch',variantCode:'abyssinia',ducatLimit:700,
+    units:[{name:'Holy Warrior',customName:'Brother | Thomas`',upgrades:['chewa'],equipment:[]}]},
+    factionName:'Expeditionary Forces of Abyssinia',totalCost:65,unitDetails:[{type:'Elite',totalCost:65,prices:{chewa:{amount:5,currency:'ducats'}}}]});
+  expect(text).toContain('Guard [Expeditionary Forces of Abyssinia] | The Principality of New Antioch');
+  expect(text).toContain('Brother   Thomas | Holy Warrior | 65 ducats');
+  expect(text).toContain('-Chewa (5 ducats)');
+  expect(text.match(/```/g)).toHaveLength(2);
+});

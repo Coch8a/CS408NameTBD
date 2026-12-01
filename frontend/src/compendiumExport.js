@@ -6,12 +6,14 @@ const legacyNames = {
 };
 
 const legacyName = name => legacyNames[name] ?? name;
+const safeText = value => value.replace(/[|\x60\r\n\u2028\u2029]/g, ' ').trim();
 const fence = '\x60\x60\x60';
 
-export function compendiumText({ file, totalCost, glorySpent = 0, unitDetails }) {
+export function compendiumText({ file, totalCost, glorySpent = 0, unitDetails, factionName }) {
   if (file.faction !== 'new-antioch') throw new Error('Compendium export supports New Antioch.');
   if (!file.units.length) throw new Error('Add a unit before exporting to the Compendium Generator.');
-  const title = file.name.replace(/[|\x60\r\n\u2028\u2029]/g, ' ').trim() || 'Warband';
+  const title = safeText(file.name) || 'Warband';
+  const variant = file.variantCode && factionName ? ` [${safeText(factionName)}]` : '';
   const gloryLimit = file.gloryLimit ?? 0;
   const totalWidth = Math.max(String(file.ducatLimit).length, String(gloryLimit).length);
   const spentLabel = amount => `Spent : ${amount} (0 Lost)`;
@@ -19,7 +21,7 @@ export function compendiumText({ file, totalCost, glorySpent = 0, unitDetails })
   const totals = (total, spent) =>
     `Total : ${String(total).padEnd(totalWidth)} | ${spentLabel(spent).padEnd(spentWidth)} | Available : ${total - spent}`;
   const lines = [
-    fence, ` ${title} | The Principality of New Antioch `,
+    fence, ` ${title}${variant} | The Principality of New Antioch `,
     `[ DUCATS ] ${totals(file.ducatLimit, totalCost)}`,
     `[ GLORY ] ${totals(gloryLimit, glorySpent)}`,
   ];
@@ -29,7 +31,8 @@ export function compendiumText({ file, totalCost, glorySpent = 0, unitDetails })
     lines.push(heading);
     for (const [unit, detail] of group) {
       const name = legacyName(unit.name);
-      const header = `${name} | ${name} | ${detail.totalCost} ducats ${detail.glorySpent ?? 0} glory`;
+      const memberName=unit.customName ? safeText(unit.customName) || name : name;
+      const header = `${memberName} | ${name} | ${detail.totalCost} ducats ${detail.glorySpent ?? 0} glory`;
       const gear = unit.equipment.flatMap(item => {
         const { amount, currency, firstAmount } = detail.prices[item.name];
         return Array.from({ length: item.quantity }, (_, i) => `-${legacyName(item.name)} (${i === 0 ? firstAmount ?? amount : amount} ${currency})`);

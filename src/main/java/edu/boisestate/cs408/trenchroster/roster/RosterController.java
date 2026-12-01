@@ -15,9 +15,11 @@ import org.springframework.web.bind.annotation.*;
 public class RosterController {
     private final RosterService rosters;
     private final AccountDetailsService accounts;
-    public RosterController(RosterService rosters, AccountDetailsService accounts) {
+    private final RosterTransferService transfer;
+    public RosterController(RosterService rosters, AccountDetailsService accounts,RosterTransferService transfer) {
         this.rosters = rosters;
         this.accounts = accounts;
+        this.transfer=transfer;
     }
     private long owner(Principal principal) { return accounts.currentAccount(principal.getName()).id(); }
 
@@ -39,6 +41,11 @@ public class RosterController {
         var roster = rosters.create(owner(principal), request);
         return ResponseEntity.created(URI.create("/api/rosters/" + roster.id()))
                 .cacheControl(CacheControl.noStore()).body(roster);
+    }
+    @PostMapping("/{id}/duplicate")
+    public ResponseEntity<RosterService.Roster> duplicate(Principal principal,@PathVariable long id) {
+        var roster=transfer.duplicate(owner(principal),id);
+        return ResponseEntity.created(URI.create("/api/rosters/"+roster.id())).cacheControl(CacheControl.noStore()).body(roster);
     }
     @PutMapping("/{id}")
     public ResponseEntity<RosterService.Roster> update(Principal principal, @PathVariable long id,

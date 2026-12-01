@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { addRosterUnit, getRosterUnits, removeRosterUnit, setTrenchMole, setWarband, setUnitUpgrade } from './rosterApi.js';
+import { addRosterUnit, getRosterUnits, removeRosterUnit, setTrenchMole, setWarband, setUnitUpgrade, renameRosterUnit, duplicateRosterUnit } from './rosterApi.js';
+import { unitLabel } from './unitLabel.js';
 import { sortRosterUnits } from './rosterOrder.js';
 import RosterUnitDetails, { recruitmentPrice } from './RosterUnitDetails.jsx';
 
-export default function RosterUnits({ rosterId, onRosterUpdated, onBusyChange, onSessionExpired }) {
+export default function RosterUnits({ rosterId, onRosterUpdated, onBusyChange, onSessionExpired, variantCode }) {
   const [view, setView] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
   const savedUnits = sortRosterUnits(view?.units ?? []);
@@ -74,6 +75,10 @@ export default function RosterUnits({ rosterId, onRosterUpdated, onBusyChange, o
     };
   }, [rosterId]);
 
+  useEffect(() => {
+    if (view && variantCode && variantCode !== view.roster.variantCode) load();
+  }, [variantCode]);
+
   const needle = query.trim().toLowerCase();
   const available = (view?.availableUnits ?? []).filter(unit => `${unit.name} ${unit.type}`.toLowerCase().includes(needle));
   const selectedUnit = savedUnits.find(unit => unit.id === selectedId);
@@ -86,8 +91,7 @@ export default function RosterUnits({ rosterId, onRosterUpdated, onBusyChange, o
     {error && <p className="unit-feedback account-error" role="alert">{error}</p>}
     {view && <>
       {view.warband && <div className="warband-header">
-        <label>Warband<select value={view.warband.code} disabled={working || savedUnits.length > 0}
-          title={savedUnits.length ? 'Remove units before changing warband.' : undefined}
+        <label>Warband<select value={view.warband.code} disabled={working} aria-label="Warband"
           onChange={event => perform(signal => setWarband(rosterId,event.target.value,signal))}>
           {view.warband.variants.map(variant => <option key={variant.code} value={variant.code}>{variant.name}</option>)}
         </select></label>
@@ -103,15 +107,17 @@ export default function RosterUnits({ rosterId, onRosterUpdated, onBusyChange, o
           {!savedUnits.length && <p className="unit-empty">No units added.</p>}
           <ul className="unit-list saved-unit-list">{savedUnits.map((unit, index) => <li key={unit.id}>
             <button type="button" className="unit-select" aria-pressed={unit.id === selectedId}
-              aria-label={`Select ${unit.name} ${index + 1}`} disabled={working} onClick={() => setSelectedId(unit.id)}>
-              <strong>{unit.trenchMole ? "Trench Mole" : unit.name}</strong><span>{unit.type}{unit.costs ? ` · ${unit.costs.totalCost} ducats` : ''}{unit.costs?.glorySpent > 0 && ` · ${unit.costs.glorySpent} Glory`}</span>
+              aria-label={`Select ${unit.customName || unit.name} ${index + 1}`} disabled={working} onClick={() => setSelectedId(unit.id)}>
+              <strong>{unitLabel(unit)}</strong><span>{unit.customName ? `${unit.name} · ` : ''}{unit.type}{unit.costs ? ` · ${unit.costs.totalCost} ducats` : ''}{unit.costs?.glorySpent > 0 && ` · ${unit.costs.glorySpent} Glory`}</span>
             </button>
-            <button type="button" disabled={working} aria-label={`Remove ${unit.name} ${index + 1}`}
+            <button type="button" disabled={working} aria-label={`Remove ${unit.customName || unit.name} ${index + 1}`}
               onClick={() => perform(signal => removeRosterUnit(rosterId, unit.id, signal), `${unit.name} removed.`)}>Remove</button>
           </li>)}</ul>
         </section>
         <RosterUnitDetails key={`${selectedUnit?.id}:${equipmentVersion}`} unit={selectedUnit} rosterId={rosterId} busy={working}
           variantCode={view.roster.variantCode}
+          onRename={name => perform(signal => renameRosterUnit(rosterId,selectedId,name,signal))}
+          onDuplicate={() => perform(signal => duplicateRosterUnit(rosterId,selectedId,signal),'',true)}
           onUpgrade={(code,enabled) => perform(signal => setUnitUpgrade(rosterId,selectedId,code,enabled,signal))}
           onTrenchMole={enabled => perform(signal => setTrenchMole(rosterId, selectedId, enabled, signal))}
           onSessionExpired={onSessionExpired} onBusyChange={value => {

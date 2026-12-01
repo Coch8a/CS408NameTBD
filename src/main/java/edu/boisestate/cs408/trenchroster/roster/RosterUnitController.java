@@ -30,6 +30,17 @@ public class RosterUnitController {
         return ResponseEntity.status(201).cacheControl(CacheControl.noStore())
                 .body(units.add(owner(principal), rosterId, request.unitId()));
     }
+    @PutMapping("/{entryId}/name")
+    public ResponseEntity<RosterUnitService.UnitView> rename(Principal principal,@PathVariable long rosterId,
+            @PathVariable long entryId,@Valid @RequestBody RosterUnitNameRequest request) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(units.rename(owner(principal),rosterId,entryId,request.customName()));
+    }
+
+    @PostMapping("/{entryId}/duplicate")
+    public ResponseEntity<RosterUnitService.UnitView> duplicate(Principal principal,@PathVariable long rosterId,@PathVariable long entryId) {
+        return ResponseEntity.status(201).cacheControl(CacheControl.noStore()).body(units.duplicate(owner(principal),rosterId,entryId));
+    }
+
     @PutMapping("/{entryId}/trench-mole")
     public ResponseEntity<RosterUnitService.UnitView> trenchMole(Principal principal, @PathVariable long rosterId,
             @PathVariable long entryId, @Valid @RequestBody TrenchMoleRequest request) {

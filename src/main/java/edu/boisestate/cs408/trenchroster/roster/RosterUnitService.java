@@ -17,15 +17,17 @@ public class RosterUnitService {
     private final ProfileService profiles;
     private final RosterValidation validation;
     private final WarbandService warbands;
+    private final RosterLoadoutService loadouts;
 
     public RosterUnitService(JdbcTemplate jdbc, RosterService rosters, RosterCostService costs,
-                             ProfileService profiles, RosterValidation validation, WarbandService warbands) {
+                             ProfileService profiles, RosterValidation validation, WarbandService warbands,RosterLoadoutService loadouts) {
         this.jdbc = jdbc;
         this.rosters = rosters;
         this.costs = costs;
         this.profiles = profiles;
         this.validation = validation;
         this.warbands = warbands;
+        this.loadouts=loadouts;
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -46,6 +48,8 @@ public class RosterUnitService {
     }
 
     long insert(long rosterId, long factionId, long unitId) {
+        if(jdbc.queryForObject("SELECT COUNT(*) FROM roster_units WHERE roster_id=?",Integer.class,rosterId)>=500)
+            throw new RosterService.InvalidRoster("A roster can contain at most 500 units.",Map.of("unitId","Roster limit reached."));
         validation.checkAdd(rosterId, factionId, unitId);
         var key = new GeneratedKeyHolder();
         jdbc.update(connection -> {
@@ -78,6 +82,29 @@ public class RosterUnitService {
         if (!matches.getFirst()) throw new RosterService.InvalidRoster("Only Yeomen can become Trench Moles.",
                 Map.of("trenchMole", "Choose a Yeoman."));
         jdbc.update("UPDATE roster_units SET trench_mole=? WHERE id=?", enabled, entryId);
+    }
+
+    @Transactional
+    public UnitView rename(long ownerId,long rosterId,long entryId,String name) {
+        rosters.lock(ownerId,rosterId);
+        String value=RosterUnitNameRequest.normalize(name);
+        if(jdbc.update("UPDATE roster_units SET custom_name=? WHERE id=? AND roster_id=?",value,entryId,rosterId)==0) throw new MissingRosterUnit();
+        touch(ownerId,rosterId);
+        return snapshot(ownerId,rosterId);
+    }
+
+    @Transactional
+    public UnitView duplicate(long ownerId,long rosterId,long entryId) {
+        long faction=rosters.lock(ownerId,rosterId);
+        var rows=jdbc.queryForList("SELECT unit_id FROM roster_units WHERE id=? AND roster_id=?",Long.class,entryId,rosterId);
+        if(rows.isEmpty()) throw new MissingRosterUnit();
+        long copy=insert(rosterId,faction,rows.getFirst());
+        jdbc.update("UPDATE roster_units SET custom_name=(SELECT custom_name FROM roster_units WHERE id=?),trench_mole=(SELECT trench_mole FROM roster_units WHERE id=?) WHERE id=?",entryId,entryId,copy);
+        jdbc.update("INSERT INTO roster_unit_upgrades(roster_unit_id,upgrade_code) SELECT ?,upgrade_code FROM roster_unit_upgrades WHERE roster_unit_id=?",copy,entryId);
+        jdbc.update("INSERT INTO roster_equipment(roster_unit_id,equipment_id,quantity) SELECT ?,equipment_id,quantity FROM roster_equipment WHERE roster_unit_id=? ORDER BY id",copy,entryId);
+        loadouts.checkRoster(rosterId,faction);
+        touch(ownerId,rosterId);
+        return snapshot(ownerId,rosterId);
     }
 
     @Transactional
@@ -135,12 +162,12 @@ public class RosterUnitService {
         var unitCosts = costs.units(ownerId, rosterId);
         var savedProfiles = profiles.rosterStats(ownerId, rosterId, 0);
         var units = jdbc.query("""
-                SELECT ru.id, ru.unit_id, u.name, u.unit_type, u.base_cost, u.alternate_cost, u.cost_notes, ru.trench_mole
+                SELECT ru.id, ru.unit_id, u.name, u.unit_type, u.base_cost, u.alternate_cost, u.cost_notes, ru.trench_mole,ru.custom_name
                 FROM roster_units ru JOIN units u ON u.id=ru.unit_id
                 JOIN rosters r ON r.id=ru.roster_id WHERE r.id=? AND r.user_id=? ORDER BY ru.id
                 """, (row, index) -> new SavedUnit(row.getLong("id"), row.getLong("unit_id"),
                 row.getString("name"), warbands.role(roster.variantCode(),row.getString("name"),row.getString("unit_type")), row.getInt("base_cost"),
-                row.getInt("alternate_cost"), row.getString("cost_notes"), row.getBoolean("trench_mole"), unitCosts.get(row.getLong("id")), savedProfiles.get(row.getLong("id")),warbands.trenchMoles(roster.variantCode()),warbands.options(roster.variantCode(),row.getString("name"),rosterId,row.getLong("id"))), rosterId, ownerId);
+                row.getInt("alternate_cost"), row.getString("cost_notes"), row.getBoolean("trench_mole"), unitCosts.get(row.getLong("id")), savedProfiles.get(row.getLong("id")),warbands.trenchMoles(roster.variantCode()),warbands.options(roster.variantCode(),row.getString("name"),rosterId,row.getLong("id")),row.getString("custom_name")), rosterId, ownerId);
         var available = warbands.units(roster.variantCode(),roster.factionId()).stream()
                 .filter(u -> u.maximum()==null || u.maximum()>0)
                 .map(u -> new AvailableUnit(u.id(),u.name(),u.type(),u.cost(),u.alternateCost(),""))
@@ -153,7 +180,7 @@ public class RosterUnitService {
     }
 
     public record AvailableUnit(long id, String name, String type, int cost, int alternateCost, String notes) {}
-    public record SavedUnit(long id, long unitId, String name, String type, int cost, int alternateCost, String notes, boolean trenchMole, RosterCostService.UnitCost costs, ProfileService.UnitStats profile,boolean trenchMoleAvailable,List<WarbandService.UpgradeOption> upgrades) {}
+    public record SavedUnit(long id, long unitId, String name, String type, int cost, int alternateCost, String notes, boolean trenchMole, RosterCostService.UnitCost costs, ProfileService.UnitStats profile,boolean trenchMoleAvailable,List<WarbandService.UpgradeOption> upgrades,String customName) {}
     public record UnitView(RosterService.Roster roster, List<SavedUnit> units, List<AvailableUnit> availableUnits,WarbandService.View warband) {}
     public static class MissingRosterUnit extends RuntimeException {}
 }

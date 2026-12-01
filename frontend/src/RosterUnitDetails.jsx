@@ -1,15 +1,23 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { unitLabel } from './unitLabel.js';
 import EquipmentPanel from './EquipmentPanel.jsx';
 import ProfileDetails, { ProfileStats } from './ProfileDetails.jsx';
 
 export const recruitmentPrice = unit => unit.alternateCost > 0
   ? `${unit.cost} / ${unit.alternateCost}` : String(unit.cost);
 
-export default function RosterUnitDetails({ unit, rosterId, onUpdated, onBusyChange, onSessionExpired, onTrenchMole, onUpgrade, variantCode, busy }) {
+export default function RosterUnitDetails({ unit, rosterId, onUpdated, onBusyChange, onSessionExpired, onTrenchMole, onUpgrade, onRename, onDuplicate, variantCode, busy }) {
+  const [name,setName]=useState(unit?.customName ?? '');
   return <section className="unit-detail-panel" aria-labelledby="unit-detail-heading">
     <h5 id="unit-detail-heading">Unit details</h5>
     {unit ? <>
-      <h6>{unit.trenchMole ? 'Trench Mole' : unit.name}</h6>
+      <div className="unit-detail-heading"><h6>{unitLabel(unit)}</h6>
+        <button type="button" disabled={busy} onClick={onDuplicate}>Duplicate unit</button></div>
+      <form className="unit-name-form" onSubmit={event => {event.preventDefault();if(!busy) onRename(name);}}>
+        <label className="account-field">Unit name<input type="text" value={name} maxLength={120} placeholder={unit.name} disabled={busy}
+          onChange={event => setName(event.target.value)} /></label>
+        <button type="submit" disabled={busy || name === (unit.customName ?? '')}>Save name</button>
+      </form>
       {unit.name === 'Yeoman' && unit.trenchMoleAvailable !== false && <label className="unit-feedback">
         <input type="checkbox" checked={Boolean(unit.trenchMole)} disabled={busy}
           onChange={event => onTrenchMole(event.target.checked)} /> Trench Mole (+10 ducats)

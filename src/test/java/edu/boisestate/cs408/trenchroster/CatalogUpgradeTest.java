@@ -23,6 +23,8 @@ class CatalogUpgradeTest {
             assertEquals("migration-test", jdbc.queryForObject("SELECT username_normalized FROM users", String.class));
             assertEquals("migration@example.invalid", jdbc.queryForObject("SELECT email_normalized FROM users", String.class));
             assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM roster_equipment", Integer.class));
+            assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM roster_units WHERE custom_name IS NULL",Integer.class));
+            assertEquals("standard",jdbc.queryForObject("SELECT variant_code FROM rosters",String.class));
             assertEquals("Existing roster", jdbc.queryForObject("SELECT roster_name FROM rosters", String.class));
             assertEquals(8, jdbc.queryForObject("SELECT COUNT(*) FROM units WHERE variant_code IS NULL AND faction_id IN (SELECT id FROM factions WHERE slug='new-antioch')", Integer.class));
             assertThrows(org.springframework.dao.DuplicateKeyException.class, () -> jdbc.update(

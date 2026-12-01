@@ -16,6 +16,7 @@ public class RosterService {
     private final JdbcTemplate jdbc;
     private final RosterValidation validation;
     private final WarbandService warbands;
+    private final RosterLoadoutService loadouts;
     private static final String SELECT = """
             SELECT r.id, r.variant_code, v.name AS variant_name, r.roster_name, r.faction_id, f.name AS faction_name,
                    r.ducat_limit, r.glory_limit, COALESCE(costs.glory_spent,0) AS glory_spent, r.created_at, r.updated_at, COALESCE(costs.total_cost,0) AS total_cost,
@@ -38,10 +39,11 @@ public class RosterService {
             row.getLong("glory_limit") - row.getLong("glory_spent"),
             Math.max(0, row.getLong("glory_spent") - row.getLong("glory_limit")), row.getString("variant_code"),row.getString("variant_name"),List.of());
 
-    public RosterService(JdbcTemplate jdbc, RosterValidation validation, WarbandService warbands) {
+    public RosterService(JdbcTemplate jdbc, RosterValidation validation, WarbandService warbands,RosterLoadoutService loadouts) {
         this.jdbc = jdbc;
         this.validation = validation;
         this.warbands = warbands;
+        this.loadouts=loadouts;
     }
 
     public List<Faction> factions() {
@@ -93,15 +95,13 @@ public class RosterService {
             }
         }
         checkFaction(request.factionId());
-        if (request.variantCode()!=null && !request.variantCode().equals(warbands.code(id))) {
-            warbands.checkCode(request.variantCode());
-            if (jdbc.queryForObject("SELECT COUNT(*) FROM roster_units WHERE roster_id=?",Integer.class,id)>0)
-                WarbandService.invalid("Remove all units before changing warband.");
-        }
+        boolean changed=request.variantCode()!=null && !request.variantCode().equals(warbands.code(id));
+        if(changed) warbands.checkCode(request.variantCode());
         jdbc.update("""
                 UPDATE rosters SET roster_name=?, faction_id=?, ducat_limit=?, glory_limit=COALESCE(?,glory_limit), variant_code=COALESCE(?,variant_code), updated_at=CURRENT_TIMESTAMP
                 WHERE user_id=? AND id=?
                 """, request.rosterName(), request.factionId(), request.ducatLimit(), request.gloryLimit(), request.variantCode(), ownerId, id);
+        if(changed) loadouts.checkRoster(id,request.factionId());
         return get(ownerId, id);
     }
 

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createRoster, deleteRoster, getRoster, listRosterFactions, listRosters, updateRoster } from './rosterApi.js';
+import { createRoster, deleteRoster, getRoster, listRosterFactions, listRosters, updateRoster, duplicateRoster, duplicateRosterUnit, renameRosterUnit } from './rosterApi.js';
 const reply = (status, body) => new Response(status === 204 ? null : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 const token = value => reply(200, { headerName: 'X-CSRF-TOKEN', token: value });
 afterEach(() => vi.unstubAllGlobals());
@@ -40,4 +40,16 @@ describe('Roster API client', () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('fetch failed')));
     await expect(listRosters()).rejects.toThrow('Unable to reach the roster service.');
   });
+});
+
+it('protects copy and naming requests with fresh CSRF tokens',async()=>{
+  const fetch=vi.fn().mockResolvedValueOnce(token('a')).mockResolvedValueOnce(reply(201,{id:2}))
+    .mockResolvedValueOnce(token('b')).mockResolvedValueOnce(reply(201,{units:[]}))
+    .mockResolvedValueOnce(token('c')).mockResolvedValueOnce(reply(200,{units:[]}));
+  vi.stubGlobal('fetch',fetch);
+  await duplicateRoster(1);await duplicateRosterUnit(1,5);await renameRosterUnit(1,5,'Scout');
+  const writes=fetch.mock.calls.filter(([,options])=>['POST','PUT','DELETE'].includes(options.method));
+  expect(writes.map(([path])=>path)).toEqual(['/api/rosters/1/duplicate','/api/rosters/1/units/5/duplicate','/api/rosters/1/units/5/name']);
+  expect(writes.map(([,options])=>options.headers['X-CSRF-TOKEN'])).toEqual(['a','b','c']);
+  expect(JSON.parse(writes[2][1].body)).toEqual({customName:'Scout'});
 });

@@ -52,8 +52,8 @@ class WarbandVariantTest {
         assertEquals(11,rosters.get(owner,roster).gloryLimit());
         units.setVariant(owner,roster,"alba");
         add("Yeoman");
-        assertThrows(RosterService.InvalidRoster.class,()->units.setVariant(owner,roster,"eire"));
-        assertEquals("alba",rosters.get(owner,roster).variantCode());
+        units.setVariant(owner,roster,"eire");
+        assertEquals("eire",rosters.get(owner,roster).variantCode());
     }
     @Test void papalLeadershipRelicAndSwissGuardLimits() {
         variant("papal");

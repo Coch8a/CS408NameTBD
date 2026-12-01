@@ -204,3 +204,10 @@ button:disabled:hover { background: var(--green); }
 .faction-rules { padding: .65rem; border: 1px solid var(--border, #56604f); }
 .unit-upgrades { display: grid; gap: .4rem; margin: .7rem 0; }
 .unit-upgrades label { display: flex; align-items: center; gap: .4rem; }
+
+.unit-detail-heading, .unit-name-form { display: flex; align-items: center; gap: .6rem; margin-bottom: .7rem; }
+.unit-detail-heading { justify-content: space-between; }
+.unit-detail-heading h6 { margin: 0; overflow-wrap: anywhere; }
+.unit-name-form label { display: grid; gap: .25rem; flex: 1; min-width: 0; }
+.unit-name-form button { align-self: end; }
+.print-faction-rules dt { font-weight: bold; }
