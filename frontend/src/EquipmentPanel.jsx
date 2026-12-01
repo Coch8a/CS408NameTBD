@@ -6,7 +6,7 @@ const label = type => ({
   'Ranged weapon': 'Ranged weapons', 'Melee weapon': 'Melee weapons', Shield: 'Shields', Equipment: 'Gear', Grenade: 'Grenades',
 }[type] || type);
 
-function EquipmentPicker({ type, items, busy, change }) {
+function EquipmentPicker({ type, items, busy, change, profilePath }) {
   const [choice, setChoice] = useState('');
   const item = items.find(option => String(option.id) === choice);
   return <div className="equipment-picker">
@@ -25,12 +25,12 @@ function EquipmentPicker({ type, items, busy, change }) {
     </div>
     {item && <>
       {!item.compatible && <p className="equipment-reason">{item.reason}</p>}
-      <ProfileDetails key={item.id} kind="equipment" id={item.id} name={`Preview ${item.name}`} />
+      <ProfileDetails key={item.id} kind="equipment" id={item.id} name={`Preview ${item.name}`} path={profilePath(item.id)} />
     </>}
   </div>;
 }
 
-function EquippedLoadout({ equipment, options, busy, change }) {
+function EquippedLoadout({ equipment, options, busy, change, profilePath }) {
   const byId = new Map(options.map(item => [item.id, item]));
   return <section className="equipped-loadout" aria-label="Equipped loadout">
     <h5>Equipped loadout</h5>
@@ -40,7 +40,7 @@ function EquippedLoadout({ equipment, options, busy, change }) {
         return <li key={item.id}>
           <div className="equipped-item">
             <strong>{item.name}</strong> <output aria-label={`${item.name} quantity`}>×{item.quantity}</output>
-            <ProfileDetails kind="equipment" id={item.id} name={item.name} />
+            <ProfileDetails kind="equipment" id={item.id} name={item.name} path={profilePath(item.id)} />
             {item.type !== 'Armour' && !option?.fixedLoadout && option?.decreaseReason && !option.canDecrease &&
               <p className="equipment-reason">{option.decreaseReason}</p>}
           </div>
@@ -52,7 +52,7 @@ function EquippedLoadout({ equipment, options, busy, change }) {
   </section>;
 }
 
-export default function EquipmentPanel({ rosterId, unitId, onUpdated, onBusyChange, onSessionExpired }) {
+export default function EquipmentPanel({ rosterId, unitId, onUpdated, onBusyChange, onSessionExpired, variantCode }) {
   const [view, setView] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -99,6 +99,8 @@ export default function EquipmentPanel({ rosterId, unitId, onUpdated, onBusyChan
     };
   }, [rosterId, unitId]);
 
+  const profilePath = id => variantCode && variantCode !== 'standard'
+    ? `/api/rosters/${rosterId}/units/${unitId}/equipment/${id}/profile` : undefined;
   const options = view?.availableEquipment ?? [];
   const armour = options.filter(item => item.type === 'Armour' && !item.fixedLoadout);
   const groups = new Map();
@@ -109,7 +111,7 @@ export default function EquipmentPanel({ rosterId, unitId, onUpdated, onBusyChan
   }
   const worn = armour.find(item => item.quantity > 0);
   return <section className="equipment-panel" aria-label="Unit equipment">
-    {view && <EquippedLoadout equipment={view.equipment} options={options} busy={busy} change={change} />}
+    {view && <EquippedLoadout equipment={view.equipment} options={options} busy={busy} change={change} profilePath={profilePath} />}
     <div className="equipment-heading"><h5>Equipment</h5>
       <button type="button" disabled={busy} onClick={load}>Refresh equipment</button></div>
     {busy && <p role="status" className="unit-feedback">Updating equipment…</p>}
@@ -130,10 +132,10 @@ export default function EquipmentPanel({ rosterId, unitId, onUpdated, onBusyChan
         <details className="profile-details armour-rules">
           <summary>Armour rules</summary>
           {armour.map(item => <ProfileDetails key={item.id} kind="equipment" id={item.id}
-            name={`Preview ${item.name}`} title={item.name} />)}
+            name={`Preview ${item.name}`} title={item.name} path={profilePath(item.id)} />)}
         </details>
       </>}
-      {[...groups].map(([type, items]) => <EquipmentPicker key={type} type={type} items={items} busy={busy} change={change} />)}
+      {[...groups].map(([type, items]) => <EquipmentPicker key={type} type={type} items={items} busy={busy} change={change} profilePath={profilePath} />)}
     </>}
   </section>;
 }

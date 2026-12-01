@@ -37,6 +37,29 @@ public class RosterUnitController {
                 .body(units.setTrenchMole(owner(principal), rosterId, entryId, request.enabled()));
     }
 
+    @PutMapping("/warband")
+    public ResponseEntity<RosterUnitService.UnitView> warband(Principal principal,@PathVariable long rosterId,
+            @Valid @RequestBody WarbandRequest request) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(units.setVariant(owner(principal),rosterId,request.variantCode()));
+    }
+
+    @PutMapping("/{entryId}/upgrades/{code}")
+    public ResponseEntity<RosterUnitService.UnitView> upgrade(Principal principal,@PathVariable long rosterId,
+            @PathVariable long entryId,@PathVariable String code,@Valid @RequestBody TrenchMoleRequest request) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(units.setUpgrade(owner(principal),rosterId,entryId,code,request.enabled()));
+    }
+
+    @GetMapping("/{entryId}/profile")
+    public ResponseEntity<?> profile(Principal principal,@PathVariable long rosterId,@PathVariable long entryId) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(units.profile(owner(principal),rosterId,entryId));
+    }
+
+    @GetMapping("/{entryId}/equipment/{equipmentId}/profile")
+    public ResponseEntity<?> equipmentProfile(Principal principal,@PathVariable long rosterId,@PathVariable long entryId,@PathVariable long equipmentId) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(units.equipmentProfile(owner(principal),rosterId,entryId,equipmentId));
+    }
+
+    public record WarbandRequest(@NotNull String variantCode) {}
     public record TrenchMoleRequest(@NotNull Boolean enabled) {}
 
     @DeleteMapping("/{entryId}")

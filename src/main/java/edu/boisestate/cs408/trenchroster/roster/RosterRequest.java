@@ -24,13 +24,17 @@ public record RosterRequest(
         @Max(value = 1000000, message = "Use a limit of at most 1,000,000 ducats.") @JsonDeserialize(using = WholeInteger.class) Integer ducatLimit,
         @PositiveOrZero(message = "Enter a nonnegative whole number.")
         @Max(value = 1000000, message = "Use a limit of at most 1,000,000 Glory.")
-        @JsonDeserialize(using = WholeInteger.class) Integer gloryLimit) {
+        @JsonDeserialize(using = WholeInteger.class) Integer gloryLimit, @Size(max=30) String variantCode) {
     public RosterRequest {
         if (rosterName != null) rosterName = rosterName.strip();
     }
 
     public RosterRequest(String rosterName, Long factionId, Integer ducatLimit) {
-        this(rosterName, factionId, ducatLimit, null);
+        this(rosterName, factionId, ducatLimit, null, null);
+    }
+
+    public RosterRequest(String name,Long faction,Integer ducats,Integer glory) {
+        this(name,faction,ducats,glory,null);
     }
 
     /** Reject fractional JSON values instead of silently rounding them down. */

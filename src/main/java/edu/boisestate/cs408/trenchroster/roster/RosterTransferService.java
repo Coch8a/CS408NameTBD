@@ -21,14 +21,16 @@ public class RosterTransferService {
     private final RosterUnitService units;
     private final RosterEquipmentService equipment;
     private final RosterValidation validation;
+    private final WarbandService warbands;
 
     public RosterTransferService(JdbcTemplate jdbc, RosterService rosters, RosterUnitService units,
-                                 RosterEquipmentService equipment, RosterValidation validation) {
+                                 RosterEquipmentService equipment, RosterValidation validation, WarbandService warbands) {
         this.jdbc = jdbc;
         this.rosters = rosters;
         this.units = units;
         this.equipment = equipment;
         this.validation = validation;
+        this.warbands=warbands;
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -38,22 +40,25 @@ public class RosterTransferService {
         Map<Long, List<Gear>> gear = new HashMap<>();
         Map<Long, Map<String, Price>> gearPrices = new HashMap<>();
         jdbc.query("""
-                SELECT ru.id, e.name, re.quantity, e.currency, COALESCE(ur.cost_override,e.cost) AS price FROM roster_units ru
-                JOIN roster_equipment re ON re.roster_unit_id=ru.id JOIN equipment e ON e.id=re.equipment_id
+                SELECT ru.id, e.name, re.quantity, e.currency, kp.base_price AS price,kp.line_price FROM roster_units ru
+                JOIN roster_equipment re ON re.roster_unit_id=ru.id JOIN roster_kit_prices kp ON kp.id=re.id JOIN equipment e ON e.id=re.equipment_id
                 LEFT JOIN unit_equipment_rules ur ON ur.unit_id=ru.unit_id AND ur.equipment_id=e.id
                 WHERE ru.roster_id=? ORDER BY ru.id, e.name, e.id
                 """, (RowCallbackHandler) row -> {
             long entryId = row.getLong("id");
             String name = row.getString("name");
             gear.computeIfAbsent(entryId, key -> new ArrayList<>()).add(new Gear(name, row.getInt("quantity")));
-            gearPrices.computeIfAbsent(entryId, key -> new HashMap<>()).put(name, new Price(row.getInt("price"), row.getString("currency")));
+            gearPrices.computeIfAbsent(entryId, key -> new HashMap<>()).put(name, new Price(row.getInt("price"), row.getString("currency"),
+                    row.getInt("line_price")==row.getInt("price")*row.getInt("quantity") ? null : row.getInt("line_price")-row.getInt("price")*(row.getInt("quantity")-1)));
         }, id);
+        for(var unit:view.units()) for(var upgrade:unit.upgrades()) if(upgrade.selected())
+            gearPrices.computeIfAbsent(unit.id(),key -> new HashMap<>()).put(upgrade.code(),new Price(upgrade.cost(),"ducats"));
         String faction = jdbc.queryForObject("SELECT slug FROM factions WHERE id=?", String.class, roster.factionId());
         var entries = view.units().stream()
                 .map(unit -> new Entry(unit.name(), List.copyOf(gear.getOrDefault(unit.id(), List.of())),
-                        unit.trenchMole() ? Boolean.TRUE : null)).toList();
-        var file = new RosterFile(1, roster.rosterName(), faction, roster.ducatLimit(), roster.gloryLimit(), entries);
-        return new Snapshot(file, roster.factionName(), roster.totalCost(), roster.overBudget(), roster.glorySpent(),
+                        unit.trenchMole() ? Boolean.TRUE : null,unit.upgrades().stream().filter(WarbandService.UpgradeOption::selected).map(WarbandService.UpgradeOption::code).sorted().toList())).toList();
+        var file = new RosterFile(1, roster.rosterName(), faction, roster.ducatLimit(), roster.gloryLimit(), entries,roster.variantCode().equals("standard") ? null : roster.variantCode());
+        return new Snapshot(file, roster.variantCode().equals("standard") ? roster.factionName() : roster.variantName(), roster.totalCost(), roster.overBudget(), roster.glorySpent(),
                 roster.overGloryBudget(), roster.unitIssues(),
                 view.units().stream().map(unit -> new UnitDetail(unit.type(), unit.costs().totalCost(), unit.costs().glorySpent(),
                         Map.copyOf(gearPrices.getOrDefault(unit.id(), Map.of())))).toList());
@@ -78,7 +83,9 @@ public class RosterTransferService {
         long factionId = factions.getFirst();
         var unitIds = ids("SELECT id,name FROM units WHERE faction_id=?", factionId);
         var gearIds = ids("SELECT id,name FROM equipment WHERE faction_id=?", factionId);
-        var roster = rosters.create(owner, new RosterRequest(name, factionId, limit, gloryLimit));
+        String variant=file.has("variantCode") ? name(file.path("variantCode"),"Warband") : "standard";
+        warbands.checkCode(variant);
+        var roster = rosters.create(owner, new RosterRequest(name, factionId, limit, gloryLimit,variant));
 
         int index = 0;
         for (var entry : entries) {
@@ -101,7 +108,16 @@ public class RosterTransferService {
             }
             try {
                 long entryId = units.insert(roster.id(), factionId, unitIds.get(unit));
+                var selected=new java.util.HashSet<String>();
+                var upgrades=entry.path("upgrades");
+                if(!upgrades.isMissingNode()) for(var item:array(upgrades,label+" upgrades",20)) {
+                    if(!selected.add(name(item,label+" upgrade"))) throw invalid(label+": duplicate upgrade.");
+                }
+                for(String code:selected) jdbc.update("INSERT INTO roster_unit_upgrades(roster_unit_id,upgrade_code) SELECT ?,code FROM unit_upgrades WHERE code=?",entryId,code);
+                if(jdbc.queryForObject("SELECT COUNT(*) FROM roster_unit_upgrades WHERE roster_unit_id=?",Integer.class,entryId)!=selected.size()) throw invalid(label+": unknown upgrade.");
                 equipment.replaceImported(roster.id(), entryId, loadout);
+                String issue=warbands.upgradeIssue(variant,unit,roster.id(),entryId,selected);
+                if(!issue.isEmpty()) throw invalid(label+": "+issue);
                 if (upgrade.asBoolean(false)) units.applyTrenchMole(roster.id(), factionId, entryId, true);
             } catch (RosterService.InvalidRoster problem) {
                 throw invalid(label + " (" + unit + "): " + problem.getMessage());
@@ -143,9 +159,12 @@ public class RosterTransferService {
 
     public record Gear(String name, int quantity) {}
     public record Entry(String name, List<Gear> equipment,
-                        @JsonInclude(JsonInclude.Include.NON_NULL) Boolean trenchMole) {}
-    public record RosterFile(int version, String name, String faction, int ducatLimit, int gloryLimit, List<Entry> units) {}
-    public record Price(int amount, String currency) {}
+                        @JsonInclude(JsonInclude.Include.NON_NULL) Boolean trenchMole,
+                        @JsonInclude(JsonInclude.Include.NON_EMPTY) List<String> upgrades) {}
+    public record RosterFile(int version, String name, String faction, int ducatLimit, int gloryLimit, List<Entry> units,@JsonInclude(JsonInclude.Include.NON_NULL) String variantCode) {}
+    public record Price(int amount, String currency,@JsonInclude(JsonInclude.Include.NON_NULL) Integer firstAmount) {
+        public Price(int amount,String currency) { this(amount,currency,null); }
+    }
     public record UnitDetail(String type, long totalCost, long glorySpent, Map<String, Price> prices) {}
     public record Snapshot(RosterFile file, String factionName, long totalCost, long overBudget,
                            long glorySpent, long overGloryBudget, List<String> unitIssues, List<UnitDetail> unitDetails) {}

@@ -4,7 +4,7 @@ import { compendiumText } from './compendiumExport.js';
 import { downloadRoster, importRoster, rosterSnapshot } from './rosterTransfer.js';
 import { createRoster, deleteRoster, getRoster, listRosterFactions, listRosters, updateRoster } from './rosterApi.js';
 
-const emptyFields = { rosterName: '', factionId: '', ducatLimit: '700', gloryLimit: '0' };
+const emptyFields = { rosterName: '', factionId: '', ducatLimit: '700', gloryLimit: '0', variantCode: 'standard' };
 const ordered = rows => [...rows].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || b.id - a.id);
 const dateLabel = value => new Date(value).toLocaleString();
 
@@ -107,7 +107,7 @@ export default function RosterDashboard({ onSessionExpired }) {
     setFieldErrors({});
     setFields(next === 'create'
       ? { ...emptyFields, factionId: String(factions[0]?.id ?? '') }
-      : { rosterName: selected.rosterName, factionId: String(selected.factionId), ducatLimit: String(selected.ducatLimit), gloryLimit: String(selected.gloryLimit ?? 0) });
+      : { rosterName: selected.rosterName, factionId: String(selected.factionId), ducatLimit: String(selected.ducatLimit), gloryLimit: String(selected.gloryLimit ?? 0), variantCode: selected.variantCode ?? 'standard' });
   }
 
   function open(id) {
@@ -139,6 +139,7 @@ export default function RosterDashboard({ onSessionExpired }) {
     if (Object.keys(errors).length) return;
     perform(async signal => {
       const payload = { rosterName: name, factionId: Number(fields.factionId), ducatLimit: Number(fields.ducatLimit), gloryLimit: Number(fields.gloryLimit) };
+      if (fields.variantCode !== 'standard' || selected?.variantCode && selected.variantCode !== 'standard') payload.variantCode = fields.variantCode;
       const roster = mode === 'create' ? await createRoster(payload, signal) : await updateRoster(selected.id, payload, signal);
       if (signal.aborted) return;
       setRosters(current => ordered([roster, ...current.filter(row => row.id !== roster.id)]));
@@ -210,7 +211,7 @@ export default function RosterDashboard({ onSessionExpired }) {
           <button type="button" className="roster-row" aria-pressed={selected?.id === roster.id}
             ref={element => { if (element) rosterButtons.current.set(roster.id, element); else rosterButtons.current.delete(roster.id); }}
             disabled={working || mode !== 'view'} onClick={() => open(roster.id)}>
-            <strong>{roster.rosterName}</strong><span>{roster.factionName}</span>
+            <strong>{roster.rosterName}</strong><span>{roster.variantName ?? roster.factionName}</span>
             <span>{roster.ducatLimit.toLocaleString()} ducat limit · {roster.unitCount} {roster.unitCount === 1 ? 'unit' : 'units'}</span>
           </button>
         </li>)}</ul>
@@ -227,6 +228,15 @@ export default function RosterDashboard({ onSessionExpired }) {
                 <select id="roster-faction" name="factionId" value={fields.factionId} onChange={change} required {...accessibility('factionId')}>
                   <option value="">Choose a faction</option>{factions.map(faction => <option key={faction.id} value={faction.id}>{faction.name}</option>)}
                 </select>{fieldError('factionId')}</div>
+              {factions.find(faction => String(faction.id) === fields.factionId)?.variants?.length > 0 &&
+                <div className="account-field"><label htmlFor="roster-variant">Warband</label>
+                  <select id="roster-variant" name="variantCode" value={fields.variantCode} disabled={mode === 'edit' && selected.unitCount > 0}
+                    onChange={event => {
+                      const variant=factions.find(faction => String(faction.id) === fields.factionId).variants.find(v => v.code === event.target.value);
+                      setFields(current => ({...current,variantCode:variant.code,...(mode === 'create' ? {ducatLimit:String(variant.defaultDucats),gloryLimit:String(variant.defaultGlory)} : {})}));
+                    }}>
+                    {factions.find(faction => String(faction.id) === fields.factionId).variants.map(variant => <option key={variant.code} value={variant.code}>{variant.name}</option>)}
+                  </select>{fieldError('variantCode')}</div>}
               <div className="account-field"><label htmlFor="roster-limit">Ducat limit</label>
                 <input id="roster-limit" name="ducatLimit" type="number" min="1" max="1000000" step="1" value={fields.ducatLimit} onChange={change} required {...accessibility('ducatLimit')} />{fieldError('ducatLimit')}</div>
               <div className="account-field"><label htmlFor="glory-limit">Glory limit</label>
@@ -241,7 +251,7 @@ export default function RosterDashboard({ onSessionExpired }) {
             <button type="button" disabled={working || mode !== 'view'} onClick={closeEditor}>Back to rosters</button>
           </div>
           <dl className="roster-metadata">
-            <div><dt>Faction</dt><dd>{selected.factionName}</dd></div>
+            <div><dt>Faction</dt><dd>{selected.variantName ?? selected.factionName}</dd></div>
             <div><dt>Ducat limit</dt><dd>{selected.ducatLimit.toLocaleString()}</dd></div>
             <div><dt>Units</dt><dd>{selected.unitCount}</dd></div>
             <div><dt>Last saved</dt><dd><time dateTime={selected.updatedAt}>{dateLabel(selected.updatedAt)}</time></dd></div>

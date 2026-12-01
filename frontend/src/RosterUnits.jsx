@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { addRosterUnit, getRosterUnits, removeRosterUnit, setTrenchMole } from './rosterApi.js';
+import { addRosterUnit, getRosterUnits, removeRosterUnit, setTrenchMole, setWarband, setUnitUpgrade } from './rosterApi.js';
 import { sortRosterUnits } from './rosterOrder.js';
 import RosterUnitDetails, { recruitmentPrice } from './RosterUnitDetails.jsx';
 
@@ -85,6 +85,18 @@ export default function RosterUnits({ rosterId, onRosterUpdated, onBusyChange, o
     {notice && <p className="unit-feedback account-notice" role="status">{notice}</p>}
     {error && <p className="unit-feedback account-error" role="alert">{error}</p>}
     {view && <>
+      {view.warband && <div className="warband-header">
+        <label>Warband<select value={view.warband.code} disabled={working || savedUnits.length > 0}
+          title={savedUnits.length ? 'Remove units before changing warband.' : undefined}
+          onChange={event => perform(signal => setWarband(rosterId,event.target.value,signal))}>
+          {view.warband.variants.map(variant => <option key={variant.code} value={variant.code}>{variant.name}</option>)}
+        </select></label>
+        <details className="profile-details faction-rules"><summary>Faction rules</summary>
+          <dl className="profile-rules">{view.warband.rules.map(rule => <div key={rule.name}>
+            <dt>{rule.name}</dt><dd>{rule.summary} <a href={rule.url} target="_blank" rel="noreferrer">p. {rule.page}</a></dd>
+          </div>)}</dl>
+        </details>
+      </div>}
       <div className="unit-columns">
         <section className="saved-unit-panel" aria-labelledby="saved-units-heading">
           <h5 id="saved-units-heading">Roster units ({savedUnits.length})</h5>
@@ -99,6 +111,8 @@ export default function RosterUnits({ rosterId, onRosterUpdated, onBusyChange, o
           </li>)}</ul>
         </section>
         <RosterUnitDetails key={`${selectedUnit?.id}:${equipmentVersion}`} unit={selectedUnit} rosterId={rosterId} busy={working}
+          variantCode={view.roster.variantCode}
+          onUpgrade={(code,enabled) => perform(signal => setUnitUpgrade(rosterId,selectedId,code,enabled,signal))}
           onTrenchMole={enabled => perform(signal => setTrenchMole(rosterId, selectedId, enabled, signal))}
           onSessionExpired={onSessionExpired} onBusyChange={value => {
             equipmentBusyRef.current = value;
@@ -107,7 +121,7 @@ export default function RosterUnits({ rosterId, onRosterUpdated, onBusyChange, o
           }} onUpdated={result => {
             setView(current => current && current.roster.id === result.roster.id ? {
               ...current, roster: result.roster,
-              units: current.units.map(unit => unit.id === result.rosterUnitId ? { ...unit, costs: result.unitCost, profile: result.unitProfile ?? unit.profile } : unit)
+              units: current.units.map(unit => unit.id === result.rosterUnitId ? { ...unit, costs: result.unitCost, profile: result.unitProfile ?? unit.profile, upgrades: result.upgrades ?? unit.upgrades } : unit)
             } : current);
             callbacks.current.onRosterUpdated(result.roster);
           }} />

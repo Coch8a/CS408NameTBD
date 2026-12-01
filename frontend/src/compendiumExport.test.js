@@ -72,3 +72,14 @@ it('preserves separate Ducat and Glory prices in Compendium text', () => {
   expect(text).toContain('-Pistol (6 ducats)');
   expect(text).toContain('-Field Shrine (2 glory)');
 });
+
+it('uses server prices for variant upgrades and the discounted first copy', () => {
+  const file={name:'Alba',faction:'new-antioch',variantCode:'alba',ducatLimit:700,units:[
+    {name:'Lieutenant',upgrades:['bagpipes'],equipment:[{name:'Sword/Axe',quantity:2}]},
+  ]};
+  const text=compendiumText({file,totalCost:79,unitDetails:[{type:'Leader',totalCost:79,prices:{
+    bagpipes:{amount:0,currency:'ducats'},'Sword/Axe':{amount:6,firstAmount:3,currency:'ducats'},
+  }}]});
+  expect(text).toContain('-Bagpipes (0 ducats)');
+  expect(text).toContain('-Sword/Axe (3 ducats)\n-Sword/Axe (6 ducats)');
+});

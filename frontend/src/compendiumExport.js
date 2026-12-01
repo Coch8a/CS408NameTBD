@@ -31,10 +31,13 @@ export function compendiumText({ file, totalCost, glorySpent = 0, unitDetails })
       const name = legacyName(unit.name);
       const header = `${name} | ${name} | ${detail.totalCost} ducats ${detail.glorySpent ?? 0} glory`;
       const gear = unit.equipment.flatMap(item => {
-        const { amount, currency } = detail.prices[item.name];
-        return Array.from({ length: item.quantity }, () => `-${legacyName(item.name)} (${amount} ${currency})`);
+        const { amount, currency, firstAmount } = detail.prices[item.name];
+        return Array.from({ length: item.quantity }, (_, i) => `-${legacyName(item.name)} (${i === 0 ? firstAmount ?? amount : amount} ${currency})`);
       });
-      const upgrades = unit.trenchMole ? ['-Infiltrator (10 ducats)'] : [];
+      const upgrades = [
+        ...(unit.trenchMole ? ['-Infiltrator (10 ducats)'] : []),
+        ...(unit.upgrades ?? []).map(code => `-${code.split('-').map(word => word.charAt(0).toUpperCase()+word.slice(1)).join(' ')} (${detail.prices[code]?.amount ?? 0} ducats)`),
+      ];
       const width = Math.max(header.length + 8, ...gear.map(row => row.length - 1),
         ...upgrades.map(row => row.length - 1));
       lines.push(` ${header} ${'-'.repeat(Math.floor((width + width % 2 - header.length - 2) / 2))}`);

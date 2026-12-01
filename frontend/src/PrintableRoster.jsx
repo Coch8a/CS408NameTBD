@@ -39,6 +39,7 @@ export default function PrintableRoster({ id }) {
       {units.length === 0 && <p>No units added.</p>}
       {units.map(({ unit, index, detail }) => <section key={index} className="print-unit">
         <h2>{unit.trenchMole ? "Trench Mole (Yeoman)" : unit.name} · {detail.totalCost} ducats{detail.glorySpent > 0 && ` · ${detail.glorySpent} Glory`}</h2>
+        {unit.upgrades?.length > 0 && <p>{unit.upgrades.map(code => code.split('-').map(word => word.charAt(0).toUpperCase()+word.slice(1)).join(' ')).join(' · ')}</p>}
         {unit.equipment.length > 0 && <ul>{unit.equipment.map(item =>
           <li key={item.name}>{item.quantity} × {item.name}</li>)}</ul>}
       </section>)}

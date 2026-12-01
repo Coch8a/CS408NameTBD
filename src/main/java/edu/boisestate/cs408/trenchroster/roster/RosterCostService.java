@@ -8,16 +8,19 @@ import org.springframework.stereotype.Service;
 @Service
 public class RosterCostService {
     static final String UNIT_COSTS = """
-            SELECT ru.id,ru.roster_id,(CAST(u.base_cost AS BIGINT) + CASE WHEN ru.trench_mole THEN 10 ELSE 0 END)*ru.quantity AS recruitment_cost,
-                   COALESCE(SUM(CASE WHEN e.currency='ducats'
-                          THEN CAST(COALESCE(rule.cost_override,e.cost) AS BIGINT)*re.quantity ELSE 0 END),0)*ru.quantity AS equipment_cost,
-                   COALESCE(SUM(CASE WHEN e.currency='glory'
-                          THEN CAST(COALESCE(rule.cost_override,e.cost) AS BIGINT)*re.quantity ELSE 0 END),0)*ru.quantity AS glory_spent
+            SELECT ru.id,ru.roster_id,
+                   (CAST(u.base_cost AS BIGINT) + CASE WHEN ru.trench_mole THEN 10 ELSE 0 END
+                     + COALESCE(up.cost,0))*ru.quantity AS recruitment_cost,
+                   COALESCE(kit.ducats,0)*ru.quantity AS equipment_cost,
+                   COALESCE(kit.glory,0)*ru.quantity AS glory_spent
             FROM roster_units ru JOIN units u ON u.id=ru.unit_id
-            LEFT JOIN roster_equipment re ON re.roster_unit_id=ru.id
-            LEFT JOIN equipment e ON e.id=re.equipment_id
-            LEFT JOIN unit_equipment_rules rule ON rule.unit_id=u.id AND rule.equipment_id=e.id
-            GROUP BY ru.id,ru.roster_id,u.base_cost,ru.quantity,ru.trench_mole
+            LEFT JOIN (SELECT s.roster_unit_id,SUM(CAST(d.cost AS BIGINT)) AS cost
+                       FROM roster_unit_upgrades s JOIN unit_upgrades d ON d.code=s.upgrade_code
+                       GROUP BY s.roster_unit_id) up ON up.roster_unit_id=ru.id
+            LEFT JOIN (SELECT roster_unit_id,
+                       SUM(CASE WHEN currency='ducats' THEN line_price ELSE 0 END) AS ducats,
+                       SUM(CASE WHEN currency='glory' THEN line_price ELSE 0 END) AS glory
+                       FROM roster_kit_prices GROUP BY roster_unit_id) kit ON kit.roster_unit_id=ru.id
             """;
     private final JdbcTemplate jdbc;
 

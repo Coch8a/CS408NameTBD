@@ -8,29 +8,29 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class RosterValidation {
-    private static final String COUNTS = """
-            SELECT u.name, u.unit_minimum, u.unit_limit, COUNT(ru.id) AS selected
-            FROM units u LEFT JOIN roster_units ru ON ru.unit_id=u.id AND ru.roster_id=?
-            WHERE u.faction_id=?
-            """;
-    private static final String GROUP = " GROUP BY u.id, u.name, u.unit_minimum, u.unit_limit ORDER BY u.name, u.id";
     private static final String TRENCH_MOLE_ISSUE =
             "A third Trench Mole requires at least 1,000 ducats in other models and equipment.";
     private final JdbcTemplate jdbc;
+    private final WarbandService warbands;
 
-    public RosterValidation(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    public RosterValidation(JdbcTemplate jdbc, WarbandService warbands) { this.jdbc = jdbc; this.warbands=warbands; }
 
     List<String> unitIssues(long rosterId, long factionId) {
         var issues = new ArrayList<String>();
-        for (var rule : rules(" AND (u.unit_minimum>0 OR u.unit_limit IS NOT NULL)", rosterId, factionId)) {
-            long missing = rule.minimum() - rule.selected();
+        for (var rule : warbands.units(warbands.code(rosterId),factionId)) {
+            long selected=jdbc.queryForObject("SELECT COUNT(*) FROM roster_units WHERE roster_id=? AND unit_id=?",Long.class,rosterId,rule.id());
+            long missing = rule.minimum() - selected;
             if (missing > 0) {
                 issues.add("Add " + (missing == 1 ? "a " : missing + " more ") + rule.name() + ".");
             }
-            if (rule.maximum() != null && rule.selected() > rule.maximum()) {
-                issues.add(rule.name() + ": " + rule.selected() + " selected (maximum " + rule.maximum() + ").");
+            if (rule.maximum() != null && selected > rule.maximum()) {
+                issues.add(rule.name() + ": " + selected + " selected (maximum " + rule.maximum() + ").");
             }
         }
+        if (warbands.code(rosterId).equals("papal") && jdbc.queryForObject("""
+                SELECT COUNT(*) FROM roster_equipment re JOIN roster_units ru ON ru.id=re.roster_unit_id
+                JOIN equipment e ON e.id=re.equipment_id WHERE ru.roster_id=? AND e.name='Supreme Pontiff’s Crucifix'
+                """,Integer.class,rosterId)==0) issues.add("Assign the free starting Supreme Pontiff’s Crucifix.");
         String upgradeIssue = trenchMoleIssue(rosterId);
         if (!upgradeIssue.isEmpty()) issues.add(upgradeIssue);
         return List.copyOf(issues);
@@ -44,6 +44,7 @@ public class RosterValidation {
     private String trenchMoleIssue(long rosterId) {
         long count = jdbc.queryForObject("SELECT COUNT(*) FROM roster_units WHERE roster_id=? AND trench_mole=TRUE",
                 Long.class, rosterId);
+        if (count>0 && !warbands.trenchMoles(warbands.code(rosterId))) return "Trench Moles are unavailable to this warband.";
         if (count <= 2) return "";
         if (count > 3) return "A roster can have at most three Trench Moles.";
         long otherModels = jdbc.queryForObject("""
@@ -56,22 +57,16 @@ public class RosterValidation {
     }
 
     void checkAdd(long rosterId, long factionId, long unitId) {
-        var matches = rules(" AND u.id=?", rosterId, factionId, unitId);
+        var matches = warbands.units(warbands.code(rosterId),factionId).stream().filter(u->u.id()==unitId).toList();
         if (matches.isEmpty()) {
             throw new RosterService.InvalidRoster("Choose a unit from this roster's faction.",
                     Map.of("unitId", "This unit is not available for this faction."));
         }
         var rule = matches.getFirst();
-        if (rule.maximum() != null && rule.selected() >= rule.maximum()) {
+        if (rule.maximum() != null && jdbc.queryForObject("SELECT COUNT(*) FROM roster_units WHERE roster_id=? AND unit_id=?",Long.class,rosterId,unitId) >= rule.maximum()) {
             String message = rule.name() + ": maximum " + rule.maximum() + " per roster.";
             throw new RosterService.InvalidRoster(message, Map.of("unitId", message));
         }
     }
 
-    private List<UnitRule> rules(String filter, Object... params) {
-        return jdbc.query(COUNTS + filter + GROUP, (row, index) -> new UnitRule(row.getString("name"),
-                row.getInt("unit_minimum"), row.getObject("unit_limit", Integer.class), row.getLong("selected")), params);
-    }
-
-    private record UnitRule(String name, int minimum, Integer maximum, long selected) {}
 }

@@ -24,7 +24,7 @@ export function ProfileStats({ profile }) {
     <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>;
 }
 
-export default function ProfileDetails({ kind, id, name, title = 'Rules', showStats = true }) {
+export default function ProfileDetails({ kind, id, name, title = 'Rules', showStats = true, path }) {
   const [open, setOpen] = useState(false);
   const [profile, setProfile] = useState(null);
   const [error, setError] = useState(false);
@@ -34,13 +34,13 @@ export default function ProfileDetails({ kind, id, name, title = 'Rules', showSt
     if (!open || profile) return;
     const controller = new AbortController();
     setError(false);
-    getJson(`/api/catalog/${kind}/${id}/profile`, controller.signal).then(data => {
+    getJson(path || `/api/catalog/${kind}/${id}/profile`, controller.signal).then(data => {
       if (!controller.signal.aborted) setProfile(data);
     }).catch(() => {
       if (!controller.signal.aborted) setError(true);
     });
     return () => controller.abort();
-  }, [open, profile, kind, id, attempt]);
+  }, [open, profile, kind, id, path, attempt]);
 
   return <details className="profile-details" onToggle={event => setOpen(event.currentTarget.open)}>
     <summary aria-label={`${name} rules`}>{title}</summary>

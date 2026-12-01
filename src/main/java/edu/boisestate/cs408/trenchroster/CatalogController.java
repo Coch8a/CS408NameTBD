@@ -45,7 +45,7 @@ public class CatalogController {
             var unitSql = new StringBuilder("""
                     SELECT u.id, u.faction_id, u.name, u.base_cost, u.unit_type, u.unit_limit, u.cost_notes, u.alternate_cost
                     FROM units u JOIN factions f ON f.id = u.faction_id
-                    WHERE f.slug = 'new-antioch' AND f.slug = ?
+                    WHERE f.slug = 'new-antioch' AND f.slug = ? AND u.variant_code IS NULL
                     """);
             var unitArgs = new ArrayList<Object>(List.of(slug));
             filter(unitSql, unitArgs, "POSITION(? IN LOWER(u.name)) > 0", name.isEmpty() ? null : name);
@@ -65,7 +65,7 @@ public class CatalogController {
             var equipmentSql = new StringBuilder("""
                     SELECT e.id, e.name, e.cost, e.currency, e.equipment_type, e.cost_notes
                     FROM equipment e JOIN factions f ON f.id = e.faction_id
-                    WHERE f.slug = 'new-antioch' AND f.slug = ?
+                    WHERE f.slug = 'new-antioch' AND f.slug = ? AND e.variant_code IS NULL
                     """);
             var equipmentArgs = new ArrayList<Object>(List.of(slug));
             filter(equipmentSql, equipmentArgs, "POSITION(? IN LOWER(e.name)) > 0", name.isEmpty() ? null : name);

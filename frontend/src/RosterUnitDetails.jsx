@@ -5,15 +5,20 @@ import ProfileDetails, { ProfileStats } from './ProfileDetails.jsx';
 export const recruitmentPrice = unit => unit.alternateCost > 0
   ? `${unit.cost} / ${unit.alternateCost}` : String(unit.cost);
 
-export default function RosterUnitDetails({ unit, rosterId, onUpdated, onBusyChange, onSessionExpired, onTrenchMole, busy }) {
+export default function RosterUnitDetails({ unit, rosterId, onUpdated, onBusyChange, onSessionExpired, onTrenchMole, onUpgrade, variantCode, busy }) {
   return <section className="unit-detail-panel" aria-labelledby="unit-detail-heading">
     <h5 id="unit-detail-heading">Unit details</h5>
     {unit ? <>
       <h6>{unit.trenchMole ? 'Trench Mole' : unit.name}</h6>
-      {unit.name === 'Yeoman' && <label className="unit-feedback">
+      {unit.name === 'Yeoman' && unit.trenchMoleAvailable !== false && <label className="unit-feedback">
         <input type="checkbox" checked={Boolean(unit.trenchMole)} disabled={busy}
           onChange={event => onTrenchMole(event.target.checked)} /> Trench Mole (+10 ducats)
       </label>}
+      {unit.upgrades?.length > 0 && <div className="unit-upgrades">{unit.upgrades.map(upgrade => <label key={upgrade.code}
+        title={upgrade.compatible ? upgrade.summary : upgrade.reason}>
+        <input type="checkbox" checked={upgrade.selected} disabled={busy || !upgrade.compatible}
+          onChange={event => onUpgrade(upgrade.code,event.target.checked)} /> {upgrade.name}{upgrade.cost > 0 ? ` (+${upgrade.cost} ducats)` : ''}
+      </label>)}</div>}
       {unit.trenchMole && <p className="unit-feedback">INFILTRATOR</p>}
       <dl className="unit-metadata">
         <div><dt>Role</dt><dd>{unit.type}</dd></div>
@@ -24,8 +29,8 @@ export default function RosterUnitDetails({ unit, rosterId, onUpdated, onBusyCha
         </>}
       </dl>
       <ProfileStats profile={unit.profile} />
-      {unit.profile && <ProfileDetails kind="units" id={unit.unitId} name={unit.name} showStats={false} />}
-      {unit.costs && <EquipmentPanel rosterId={rosterId} unitId={unit.id} onUpdated={onUpdated}
+      {unit.profile && <ProfileDetails kind="units" id={unit.unitId} name={unit.name} showStats={false} path={variantCode && variantCode !== "standard" ? `/api/rosters/${rosterId}/units/${unit.id}/profile` : undefined} />}
+      {unit.costs && <EquipmentPanel variantCode={variantCode} rosterId={rosterId} unitId={unit.id} onUpdated={onUpdated}
         onBusyChange={onBusyChange} onSessionExpired={onSessionExpired} />}
     </> : <p className="unit-empty">Select a unit to view its details.</p>}
   </section>;

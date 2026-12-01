@@ -197,3 +197,10 @@ button:disabled:hover { background: var(--green); }
   .print-unit { break-inside: avoid; }
   .print-unit h2 { break-after: avoid; }
 }
+
+.warband-header { display: grid; gap: .75rem; margin: .75rem 0 1rem; }
+.warband-header label { display: grid; gap: .3rem; }
+.warband-header select { width: 100%; min-width: 0; }
+.faction-rules { padding: .65rem; border: 1px solid var(--border, #56604f); }
+.unit-upgrades { display: grid; gap: .4rem; margin: .7rem 0; }
+.unit-upgrades label { display: flex; align-items: center; gap: .4rem; }
